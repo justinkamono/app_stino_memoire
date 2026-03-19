@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Prediction extends Model
+{
+    protected $fillable = [
+        'article_id',
+        'prediction_date',
+        'target_period',
+        'predicted_demand',
+        'suggested_reorder_point',
+        'suggested_eoq',
+        'confidence_score'
+    ];
+
+    public function article()
+    {
+        return $this->belongsTo(Article::class);
+    }
+}
