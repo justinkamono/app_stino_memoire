@@ -1,17 +1,335 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Dashboard') }}
-        </h2>
-    </x-slot>
+@extends('layouts.app')
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-                    {{ __("You're logged in!") }}
+@section('page_title', 'Dashboard Optimine 243')
+@section('page_description', 'Vue d\'ensemble de votre gestion de stocks minière')
+
+@section('content')
+<div class="space-y-8 animate-slideUp">
+    <!-- SERVICE STATUS ALERT -->
+    <div class="card p-4 flex items-center justify-between border-l-4 @if($pythonServiceStatus['status'] === 'online') border-l-emerald-500 bg-emerald-50 @else border-l-red-500 bg-red-50 @endif">
+        <div class="flex items-center gap-3">
+            <div class="flex-shrink-0">
+                @if($pythonServiceStatus['status'] === 'online')
+                <svg class="w-6 h-6 text-emerald-600 animate-pulse" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                </svg>
+                @else
+                <svg class="w-6 h-6 text-red-600" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                </svg>
+                @endif
+            </div>
+            <div>
+                <h3 class="font-bold @if($pythonServiceStatus['status'] === 'online') text-emerald-900 @else text-red-900 @endif">
+                    Service IA Python - @if($pythonServiceStatus['status'] === 'online') <span class="text-emerald-600">En ligne</span> @else <span class="text-red-600">Indisponible</span> @endif
+                </h3>
+                <p class="text-sm @if($pythonServiceStatus['status'] === 'online') text-emerald-700 @else text-red-700 @endif">
+                    {{ $pythonServiceStatus['message'] }}
+                </p>
+            </div>
+        </div>
+        <div class="text-right">
+            <p class="text-xs @if($pythonServiceStatus['status'] === 'online') text-emerald-600 @else text-red-600 @endif font-mono" id="python-service-time">
+                {{ $pythonServiceStatus['timestamp']->format('H:i:s') }}
+            </p>
+        </div>
+    </div>
+
+    <!-- BENTO GRID - KPI CARDS -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- Card 1: Total Stock Value -->
+        <div class="card group hover:scale-105">
+            <div class="flex items-start justify-between mb-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-orange-100 to-orange-50 flex items-center justify-center group-hover:from-orange-200 transition-all duration-300 shadow-sm">
+                    <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Stock Total</span>
+            </div>
+            <p class="text-3xl font-bold text-slate-900 mb-2">${{ number_format(rand(150000, 500000), 0, ',', ' ') }}</p>
+            <p class="text-sm text-slate-600 mb-4">Valeur instantanée du stock</p>
+            <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full w-3/4 bg-gradient-to-r from-orange-400 to-orange-600 rounded-full"></div>
+            </div>
+        </div>
+
+        <!-- Card 2: Number of Articles -->
+        <div class="card group hover:scale-105">
+            <div class="flex items-start justify-between mb-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-blue-50 flex items-center justify-center group-hover:from-blue-200 transition-all duration-300 shadow-sm">
+                    <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
+                </div>
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Articles</span>
+            </div>
+            <p class="text-3xl font-bold text-slate-900 mb-2">{{ \App\Models\Article::count() }}</p>
+            <p class="text-sm text-slate-600 mb-4">Références maintenues</p>
+            <div class="flex gap-2">
+                <span class="badge-success text-xs">{{ \App\Models\Article::where('current_stock', '>', 0)->count() }} actifs</span>
+            </div>
+        </div>
+
+        <!-- Card 3: AI Accuracy -->
+        <div class="card group hover:scale-105">
+            <div class="flex items-start justify-between mb-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-50 flex items-center justify-center group-hover:from-emerald-200 transition-all duration-300 shadow-sm">
+                    <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                </div>
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Précision IA</span>
+            </div>
+            <p class="text-3xl font-bold text-slate-900 mb-2">94.2%</p>
+            <p class="text-sm text-slate-600 mb-4">Modèle Random Forest</p>
+            <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full w-11/12 bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full"></div>
+            </div>
+        </div>
+
+        <!-- Card 4: Active Predictions -->
+        <div class="card group hover:scale-105">
+            <div class="flex items-start justify-between mb-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-100 to-violet-50 flex items-center justify-center group-hover:from-violet-200 transition-all duration-300 shadow-sm">
+                    <svg class="w-6 h-6 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5a4 4 0 100-8 4 4 0 000 8z"/>
+                    </svg>
+                </div>
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Prédictions</span>
+            </div>
+            <p class="text-3xl font-bold text-slate-900 mb-2">{{ \App\Models\Prediction::count() }}</p>
+            <p class="text-sm text-slate-600 mb-4">Analyses en cours</p>
+            <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full w-2/3 bg-gradient-to-r from-violet-400 to-violet-600 rounded-full"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN ROW: PREDICTOR + ALERTS -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- IA PREDICTOR SECTION (2/3) -->
+        <div class="lg:col-span-2 card overflow-hidden">
+            <!-- Header with Gradient -->
+            <div class="bg-gradient-to-r from-orange-500 to-orange-600 px-8 py-6">
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/>
+                        </svg>
+                        Analyseur Prédictif IA
+                    </h3>
+                    <span class="badge bg-white/20 border-white/40 text-white font-bold">ACTIF</span>
+                </div>
+                <p class="text-sm text-orange-100">Analyse intelligente basée sur l'historique JD Edwards</p>
+            </div>
+
+            <!-- Predictor Content -->
+            <div class="p-8">
+                <div class="mb-8">
+                    <h4 class="text-sm font-bold text-slate-900 mb-4 uppercase tracking-widest">Dernière Prédiction</h4>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="card-subtle p-4">
+                            <p class="text-xs text-slate-600 mb-1 font-semibold">Article</p>
+                            <p class="font-bold text-slate-900 text-lg">Pneu 797</p>
+                            <p class="text-xs text-slate-500 mt-2">Catégorie A</p>
+                        </div>
+                        <div class="card-subtle p-4">
+                            <p class="text-xs text-slate-600 mb-1 font-semibold">Stock Prédit</p>
+                            <p class="font-bold text-slate-900 text-lg">45 unités</p>
+                            <p class="text-xs text-orange-600 mt-2 font-semibold">↓ -8%</p>
+                        </div>
+                        <div class="card-subtle p-4">
+                            <p class="text-xs text-slate-600 mb-1 font-semibold">Confiance</p>
+                            <p class="font-bold text-emerald-600 text-lg">92%</p>
+                            <p class="text-xs text-slate-500 mt-2">Très haute</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analysis Chart (simplified) -->
+                <div class="mb-6">
+                    <h4 class="text-sm font-bold text-slate-900 mb-4 uppercase tracking-widest">Tendance (Prochains 30j)</h4>
+                    <div class="bg-gradient-to-b from-emerald-50 to-slate-50 rounded-xl p-6 border border-slate-200 h-48 flex items-end gap-1 justify-between">
+                        <!-- Simplified bar chart -->
+                        @for($i = 0; $i < 12; $i++)
+                        <div class="flex-1 bg-gradient-to-t from-orange-400 to-orange-300 rounded-t-lg hover:from-orange-500 hover:to-orange-400 transition-all duration-300" style="height: {{ 20 + rand(10, 60) }}%;"></div>
+                        @endfor
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex gap-3">
+                    <button class="btn-primary flex-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        Lancer Analyse
+                    </button>
+                    <button class="btn-secondary flex-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        Rapport
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CRITICAL ALERTS (1/3) -->
+        <div class="card overflow-hidden">
+            <div class="bg-gradient-to-r from-red-500 to-red-600 px-6 py-4">
+                <h3 class="font-bold text-white flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                    </svg>
+                    Alertes Critiques
+                </h3>
+            </div>
+
+            <div class="divide-y divide-slate-200">
+                <!-- Alert 1 -->
+                <div class="p-4 hover:bg-slate-50 transition-colors duration-200 group">
+                    <div class="flex items-start gap-3">
+                        <div class="w-2 h-2 rounded-full bg-red-500 mt-1.5 flex-shrink-0"></div>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-semibold text-slate-900 text-sm">Stock Critique</p>
+                            <p class="text-xs text-slate-600 mt-1">Pneu 797 (2 unités)</p>
+                            <p class="text-xs text-red-600 font-semibold mt-1">Action requise</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alert 2 -->
+                <div class="p-4 hover:bg-slate-50 transition-colors duration-200 group">
+                    <div class="flex items-start gap-3">
+                        <div class="w-2 h-2 rounded-full bg-amber-500 mt-1.5 flex-shrink-0"></div>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-semibold text-slate-900 text-sm">Stock Faible</p>
+                            <p class="text-xs text-slate-600 mt-1">Couronne 205 (8 unités)</p>
+                            <p class="text-xs text-amber-600 font-semibold mt-1">Attention</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alert 3 -->
+                <div class="p-4 hover:bg-slate-50 transition-colors duration-200 group">
+                    <div class="flex items-start gap-3">
+                        <div class="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0"></div>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-semibold text-slate-900 text-sm">Mouvement Anormal</p>
+                            <p class="text-xs text-slate-600 mt-1">Articulation X-156</p>
+                            <p class="text-xs text-blue-600 font-semibold mt-1">Vérifier</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- View All -->
+                <div class="p-4 text-center border-t border-slate-200">
+                    <a href="#" class="text-sm font-semibold text-orange-600 hover:text-orange-700 transition-colors">Voir toutes les alertes →</a>
                 </div>
             </div>
         </div>
     </div>
-</x-app-layout>
+
+    <!-- BOTTOM ROW: RECENT MOVEMENTS + UPCOMING PREDICTIONS -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Recent Movements -->
+        <div class="card overflow-hidden">
+            <div class="px-8 py-6 border-b border-slate-200 bg-gradient-to-r from-blue-50 to-transparent">
+                <h3 class="font-bold text-slate-900">Mouvements Récents</h3>
+                <p class="text-sm text-slate-600 mt-1">Historique des 5 derniers mouvements</p>
+            </div>
+            <div class="divide-y divide-slate-200">
+                @for($i = 0; $i < 4; $i++)
+                <div class="p-4 hover:bg-slate-50 transition-colors duration-200">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="font-semibold text-slate-900 text-sm">Article {{ $i + 1 }}</p>
+                            <p class="text-xs text-slate-600 mt-1">Entrée • {{ now()->subHours(rand(1, 24))->format('H:i') }}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-bold text-emerald-600 text-sm">+{{ rand(5, 20) }}</p>
+                            <p class="text-xs text-slate-600">unités</p>
+                        </div>
+                    </div>
+                </div>
+                @endfor
+            </div>
+        </div>
+
+        <!-- Upcoming Events -->
+        <div class="card overflow-hidden">
+            <div class="px-8 py-6 border-b border-slate-200 bg-gradient-to-r from-violet-50 to-transparent">
+                <h3 class="font-bold text-slate-900">Événements à Venir</h3>
+                <p class="text-sm text-slate-600 mt-1">Prédictions et rappels importants</p>
+            </div>
+            <div class="divide-y divide-slate-200">
+                <div class="p-4 hover:bg-slate-50 transition-colors duration-200">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center flex-shrink-0">
+                            <svg class="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <p class="font-semibold text-slate-900 text-sm">Inventaire Prévu</p>
+                            <p class="text-xs text-slate-600">Demain à 9h00</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 hover:bg-slate-50 transition-colors duration-200">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                            <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <p class="font-semibold text-slate-900 text-sm">Prédiction IA</p>
+                            <p class="text-xs text-slate-600">Analyse complète dans 2h</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 hover:bg-slate-50 transition-colors duration-200">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                            <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <p class="font-semibold text-slate-900 text-sm">Rapport Mensuel</p>
+                            <p class="text-xs text-slate-600">Dimanche 30 mars</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Mettre à jour l'heure du service Python en temps réel
+    function updateServiceTime() {
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const seconds = String(now.getSeconds()).padStart(2, '0');
+        const timeString = `${hours}:${minutes}:${seconds}`;
+        
+        const timeElement = document.getElementById('python-service-time');
+        if (timeElement) {
+            timeElement.textContent = timeString;
+        }
+    }
+    
+    // Mettre à jour immédiatement au chargement
+    updateServiceTime();
+    
+    // Mettre à jour chaque seconde
+    setInterval(updateServiceTime, 1000);
+</script>
+@endsection

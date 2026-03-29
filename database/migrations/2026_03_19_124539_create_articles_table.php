@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('item_code')->unique(); 
             $table->string('designation');
-            $table->enum('category_abc', ['A', 'B', 'C'])->default('C');
+            $table->enum('category', ['A', 'B', 'C'])->default('C');
             $table->decimal('unit_price', 15, 2);
             $table->integer('lead_time_days')->default(30);
             $table->integer('current_stock')->default(0);

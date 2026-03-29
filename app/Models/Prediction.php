@@ -16,6 +16,12 @@ class Prediction extends Model
         'confidence_score'
     ];
 
+    protected $casts = [
+        'prediction_date' => 'datetime',
+        'target_period' => 'datetime',
+        'confidence_score' => 'float',
+    ];
+
     public function article()
     {
         return $this->belongsTo(Article::class);

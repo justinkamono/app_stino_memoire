@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Prediction;
+use App\Models\Article;
 use Illuminate\Http\Request;
 
 class PredictionController extends Controller
@@ -12,7 +13,11 @@ class PredictionController extends Controller
      */
     public function index()
     {
-        //
+        $predictions = Prediction::with('article')
+            ->orderBy('prediction_date', 'desc')
+            ->paginate(20);
+
+        return view('predictions.index', compact('predictions'));
     }
 
     /**
@@ -20,7 +25,8 @@ class PredictionController extends Controller
      */
     public function create()
     {
-        //
+        $articles = Article::orderBy('designation')->get();
+        return view('predictions.create', compact('articles'));
     }
 
     /**
@@ -28,7 +34,20 @@ class PredictionController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        $validated = $request->validate([
+            'article_id' => 'required|exists:articles,id',
+            'prediction_date' => 'required|date',
+            'target_period' => 'required|date|after_or_equal:prediction_date',
+            'predicted_demand' => 'required|integer|min:0',
+            'suggested_reorder_point' => 'required|integer|min:0',
+            'suggested_eoq' => 'required|integer|min:0',
+            'confidence_score' => 'required|numeric|min:0|max:100',
+        ]);
+
+        Prediction::create($validated);
+
+        return redirect()->route('predictions.index')
+            ->with('success', 'Prédiction créée avec succès.');
     }
 
     /**
@@ -36,7 +55,8 @@ class PredictionController extends Controller
      */
     public function show(Prediction $prediction)
     {
-        //
+        $prediction->load('article');
+        return view('predictions.show', compact('prediction'));
     }
 
     /**
@@ -44,7 +64,8 @@ class PredictionController extends Controller
      */
     public function edit(Prediction $prediction)
     {
-        //
+        $articles = Article::orderBy('designation')->get();
+        return view('predictions.edit', compact('prediction', 'articles'));
     }
 
     /**
@@ -52,7 +73,20 @@ class PredictionController extends Controller
      */
     public function update(Request $request, Prediction $prediction)
     {
-        //
+        $validated = $request->validate([
+            'article_id' => 'required|exists:articles,id',
+            'prediction_date' => 'required|date',
+            'target_period' => 'required|date|after_or_equal:prediction_date',
+            'predicted_demand' => 'required|integer|min:0',
+            'suggested_reorder_point' => 'required|integer|min:0',
+            'suggested_eoq' => 'required|integer|min:0',
+            'confidence_score' => 'required|numeric|min:0|max:100',
+        ]);
+
+        $prediction->update($validated);
+
+        return redirect()->route('predictions.index')
+            ->with('success', 'Prédiction modifiée avec succès.');
     }
 
     /**
@@ -60,6 +94,10 @@ class PredictionController extends Controller
      */
     public function destroy(Prediction $prediction)
     {
-        //
+        $prediction->delete();
+
+        return redirect()->route('predictions.index')
+            ->with('success', 'Prédiction supprimée avec succès.');
     }
+    
 }

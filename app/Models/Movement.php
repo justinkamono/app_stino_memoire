@@ -14,6 +14,11 @@ class Movement extends Model
         'reference_jde'
     ];
 
+    protected $casts = [
+        'transaction_date' => 'datetime',
+        'production_tonnage' => 'decimal:2',
+    ];
+
     public function article()
     {
         return $this->belongsTo(Article::class);
