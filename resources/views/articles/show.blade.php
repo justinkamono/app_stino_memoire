@@ -251,7 +251,7 @@
                                     </svg>
                                     <!-- Center Text -->
                                     <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                        <p class="text-3xl font-bold text-orange-400">{{ round($latestPrediction->confidence_score * 100) }}%</p>
+                                        <p class="text-3xl font-bold text-orange-400">{{ round($latestPrediction->confidence_score * 1) }}%</p>
                                         <p class="text-xs text-slate-500 mt-1">Confiance IA</p>
                                     </div>
                                 </div>
