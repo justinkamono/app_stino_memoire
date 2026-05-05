@@ -19,6 +19,52 @@
         </a>
     </div>
 
+    <!-- MOVEMENT FILTERS -->
+    <div class="card overflow-hidden bg-slate-800/70 border border-slate-700">
+        <div class="px-8 py-6">
+            <form action="{{ route('movements.index') }}" method="GET" class="grid gap-4 lg:grid-cols-5">
+                <div class="space-y-2">
+                    <label for="search" class="text-sm font-semibold text-slate-200">Rechercher</label>
+                    <input type="text" name="search" id="search" value="{{ request('search') }}" placeholder="Article, code..." class="w-full rounded-lg border border-slate-600 bg-slate-900/80 px-4 py-3 text-sm text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+                </div>
+
+                <div class="space-y-2">
+                    <label for="article_id" class="text-sm font-semibold text-slate-200">Article</label>
+                    <select name="article_id" id="article_id" class="w-full rounded-lg border border-slate-600 bg-slate-900/80 px-4 py-3 text-sm text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
+                        <option value="">Tous les articles</option>
+                        @foreach($articles as $article)
+                            <option value="{{ $article->id }}" {{ request('article_id') == $article->id ? 'selected' : '' }}>{{ $article->item_code }} - {{ $article->designation }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label for="movement_type" class="text-sm font-semibold text-slate-200">Type</label>
+                    <select name="movement_type" id="movement_type" class="w-full rounded-lg border border-slate-600 bg-slate-900/80 px-4 py-3 text-sm text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
+                        <option value="">Tous</option>
+                        <option value="entree" {{ request('movement_type') === 'entree' ? 'selected' : '' }}>Entrée</option>
+                        <option value="sortie" {{ request('movement_type') === 'sortie' ? 'selected' : '' }}>Sortie</option>
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label for="date_from" class="text-sm font-semibold text-slate-200">Date début</label>
+                    <input type="date" name="date_from" id="date_from" value="{{ request('date_from') }}" class="w-full rounded-lg border border-slate-600 bg-slate-900/80 px-4 py-3 text-sm text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+                </div>
+
+                <div class="space-y-2">
+                    <label for="date_to" class="text-sm font-semibold text-slate-200">Date fin</label>
+                    <input type="date" name="date_to" id="date_to" value="{{ request('date_to') }}" class="w-full rounded-lg border border-slate-600 bg-slate-900/80 px-4 py-3 text-sm text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+                </div>
+
+                <div class="lg:col-span-5 flex items-end justify-end gap-2">
+                    <a href="{{ route('movements.index') }}" class="inline-flex items-center justify-center rounded-lg border border-slate-600 bg-slate-900/80 px-4 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800">Réinitialiser</a>
+                    <button type="submit" class="btn-primary btn-sm">Appliquer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MOVEMENTS TABLE CARD -->
     <div class="card overflow-hidden">
         <!-- Table Header -->
@@ -56,14 +102,14 @@
                             <p class="text-xs text-slate-600 mt-1 truncate">{{ $movement->article->designation }}</p>
                         </td>
                         <td class="py-4 px-6 text-right">
-                            <p class="font-bold text-slate-900">{{ abs((int) $movement->quantity) }}</p>
+                            <p class="font-bold text-slate-900">{{ $movement->movement_type === 'entree' ? ('+' . $movement->quantity) : ('-' . $movement->quantity) }}</p>
                             <p class="text-xs text-slate-600">unités</p>
                         </td>
                         <td class="py-4 px-6">
                             <p class="text-slate-600 font-mono text-xs">{{ $movement->reference_jde }}</p>
                         </td>
                         <td class="py-4 px-6 text-center">
-                            @if($movement->quantity > 0)
+                            @if($movement->movement_type === 'entree')
                                 <span class="badge-success inline-flex items-center gap-1 text-xs">
                                     <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12 7a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0V9.414l-4.293 4.293a1 1 0 01-1.414-1.414L13.586 8H12z" clip-rule="evenodd"/></path></svg>
                                     Entrée
@@ -122,6 +168,13 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        <div class="px-8 py-4 border-t border-slate-200 bg-slate-50 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-sm text-slate-500">Affichage de {{ $movements->firstItem() ?: 0 }} à {{ $movements->lastItem() ?: 0 }} sur {{ $movements->total() }} mouvements</p>
+            <div>
+                {{ $movements->links() }}
+            </div>
         </div>
     </div>
 </div>

@@ -18,10 +18,7 @@
         <p class="text-slate-700 font-medium">Connectez-vous à votre compte Optimine 243</p>
     </div>
 
-    <!-- Login Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 backdrop-blur-sm">
-        
-        <!-- Error Messages -->
+    <div class="space-y-8">
         @if ($errors->any())
             <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-200">
                 <div class="flex items-start gap-3">
@@ -38,15 +35,11 @@
             </div>
         @endif
 
-        <!-- Login Form -->
         <form method="POST" action="{{ route('login') }}" class="space-y-6">
             @csrf
 
-            <!-- Email Field -->
             <div>
-                <label for="email" class="block text-sm font-bold text-slate-900 mb-2">
-                    Adresse Email
-                </label>
+                <label for="email" class="block text-sm font-bold text-slate-900 mb-2">Adresse Email</label>
                 <div class="relative">
                     <input 
                         id="email" 
@@ -55,6 +48,7 @@
                         value="{{ old('email') }}" 
                         required 
                         autofocus
+                        autocomplete="email"
                         class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition-all font-medium"
                         placeholder="vous@exemple.com"
                     >
@@ -67,17 +61,15 @@
                 @enderror
             </div>
 
-            <!-- Password Field -->
             <div>
-                <label for="password" class="block text-sm font-bold text-slate-900 mb-2">
-                    Mot de passe
-                </label>
+                <label for="password" class="block text-sm font-bold text-slate-900 mb-2">Mot de passe</label>
                 <div class="relative">
                     <input 
                         id="password" 
                         type="password" 
                         name="password" 
                         required
+                        autocomplete="current-password"
                         class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200 transition-all font-medium"
                         placeholder="••••••••"
                     >
@@ -90,20 +82,18 @@
                 @enderror
             </div>
 
-            <!-- Remember Me -->
-            <div class="flex items-center">
+            <div class="flex items-center gap-3">
                 <input 
                     id="remember" 
                     type="checkbox" 
                     name="remember"
                     class="w-4 h-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 focus:ring-2"
                 >
-                <label for="remember" class="ml-3 text-sm font-medium text-slate-900">
+                <label for="remember" class="text-sm font-medium text-slate-900">
                     Se souvenir de moi
                 </label>
             </div>
 
-            <!-- Submit Button -->
             <button 
                 type="submit"
                 class="w-full px-4 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 transition-all shadow-sm"
@@ -112,7 +102,6 @@
             </button>
         </form>
 
-        <!-- Links -->
         <div class="mt-6 space-y-3 text-center">
             @if (Route::has('password.request'))
                 <a href="{{ route('password.request') }}" class="inline-block text-sm text-orange-600 hover:text-orange-700 font-bold transition-colors">

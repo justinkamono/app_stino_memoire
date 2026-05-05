@@ -59,7 +59,8 @@ class SampleDataSeeder extends Seeder
         $movements = [
             [
                 'article_id' => 1,
-                'quantity' => -25,
+                'quantity' => 25,
+                'movement_type' => 'sortie',
                 'transaction_date' => now()->subDays(5),
                 'production_tonnage' => 150.5,
                 'reference_jde' => 'JDE-2024-001',
@@ -67,25 +68,29 @@ class SampleDataSeeder extends Seeder
             [
                 'article_id' => 1,
                 'quantity' => 100,
+                'movement_type' => 'entree',
                 'transaction_date' => now()->subDays(3),
                 'reference_jde' => 'JDE-2024-002',
             ],
             [
                 'article_id' => 2,
-                'quantity' => -10,
+                'quantity' => 10,
+                'movement_type' => 'sortie',
                 'transaction_date' => now()->subDays(7),
                 'production_tonnage' => 75.2,
                 'reference_jde' => 'JDE-2024-003',
             ],
             [
                 'article_id' => 3,
-                'quantity' => -200,
+                'quantity' => 200,
+                'movement_type' => 'sortie',
                 'transaction_date' => now()->subDays(2),
                 'reference_jde' => 'JDE-2024-004',
             ],
             [
                 'article_id' => 4,
-                'quantity' => -2,
+                'quantity' => 2,
+                'movement_type' => 'sortie',
                 'transaction_date' => now()->subDays(10),
                 'production_tonnage' => 25.0,
                 'reference_jde' => 'JDE-2024-005',

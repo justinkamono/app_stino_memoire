@@ -61,10 +61,27 @@
                     @enderror
                 </div>
 
+                <!-- Movement Type -->
+                <div>
+                    <label for="movement_type" class="block text-sm font-semibold mb-2 text-white">Type de mouvement <span class="text-red-400">*</span></label>
+                    <select
+                        name="movement_type"
+                        id="movement_type"
+                        class="w-full px-4 py-3 rounded-lg bg-slate-700/50 border border-slate-600 text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                        required
+                    >
+                        <option value="entree" {{ old('movement_type') === 'entree' ? 'selected' : '' }}>Entrée</option>
+                        <option value="sortie" {{ old('movement_type') === 'sortie' ? 'selected' : '' }}>Sortie</option>
+                    </select>
+                    @error('movement_type')
+                        <p class="text-red-400 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 <!-- Quantity -->
                 <div>
                     <label for="quantity" class="block text-sm font-semibold mb-2 text-white">Quantité <span class="text-red-400">*</span>
-                        <span class="text-xs text-slate-500">(positive = entrée, négative = sortie)</span>
+                        <span class="text-xs text-slate-500">(saisir une valeur positive)</span>
                     </label>
                     <input 
                         type="number" 

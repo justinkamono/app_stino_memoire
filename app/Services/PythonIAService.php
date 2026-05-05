@@ -26,18 +26,35 @@ class PythonIAService
     {
         try {
             // Appel à l'API Flask (le endpoint /predict/<id> de ton app.py)
-            $response = Http::timeout(30)->get("{$this->baseUrl}/predict/{$articleId}");
+            $response = Http::timeout(30)
+                ->connectTimeout(5)
+                ->acceptJson()
+                ->get("{$this->baseUrl}/predict/{$articleId}");
 
             if ($response->successful()) {
                 $data = $response->json();
-                
-                if (!$data['error']) {
-                    // Sauvegarde automatique du résultat dans la table 'predictions'
+
+                if (isset($data['error']) && $data['error'] === true) {
+                    return [
+                        'error' => true,
+                        'message' => $data['message'] ?? 'Erreur du service IA.',
+                    ];
+                }
+
+                if (isset($data['results']) && is_array($data['results'])) {
                     return $this->storePrediction($articleId, $data['results']);
                 }
+
+                return [
+                    'error' => true,
+                    'message' => 'Réponse IA invalide : résultats manquants.',
+                ];
             }
 
-            return ['error' => true, 'message' => 'Erreur lors du calcul IA'];
+            return [
+                'error' => true,
+                'message' => 'Erreur IA HTTP ' . $response->status() . ' : ' . $response->body(),
+            ];
 
         } catch (Exception $e) {
             return ['error' => true, 'message' => 'Service IA indisponible : ' . $e->getMessage()];

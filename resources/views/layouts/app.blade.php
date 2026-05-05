@@ -132,6 +132,31 @@
 
                 <!-- PAGE CONTENT -->
                 <div class="p-8">
+                    @if(session('success') || session('error') || session('warning'))
+                        <div class="space-y-4 mb-6">
+                            @if(session('success'))
+                                <div class="rounded-3xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 shadow-sm">
+                                    <p class="font-semibold">Succès</p>
+                                    <p class="text-sm mt-1">{{ session('success') }}</p>
+                                </div>
+                            @endif
+
+                            @if(session('error'))
+                                <div class="rounded-3xl border border-red-200 bg-red-50 p-4 text-red-900 shadow-sm">
+                                    <p class="font-semibold">Erreur</p>
+                                    <p class="text-sm mt-1">{{ session('error') }}</p>
+                                </div>
+                            @endif
+
+                            @if(session('warning'))
+                                <div class="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-sm">
+                                    <p class="font-semibold">Attention</p>
+                                    <p class="text-sm mt-1">{{ session('warning') }}</p>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+
                     @yield('content')
                 </div>
             </main>

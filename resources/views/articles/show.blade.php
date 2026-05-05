@@ -168,13 +168,13 @@
                                         <span class="text-sm text-slate-400 font-mono">{{ $movement->reference_jde }}</span>
                                     </td>
                                     <td class="py-3 px-3 text-right">
-                                        <span class="text-sm font-semibold">{{ (int) $movement->quantity }} u</span>
+                                        <span class="text-sm font-semibold">{{ $movement->movement_type === 'entree' ? '+' : '-' }}{{ $movement->quantity }} u</span>
                                     </td>
                                     <td class="py-3 px-3 text-right">
                                         <span class="text-sm text-slate-400">{{ $movement->production_tonnage ?? '-' }}</span>
                                     </td>
                                     <td class="py-3 px-3 text-center">
-                                        @if($movement->quantity > 0)
+                                        @if($movement->movement_type === 'entree')
                                             <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-green-500/20 text-green-300 border border-green-500/30 text-xs font-semibold">
                                                 <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12 7a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0V9.414l-4.293 4.293a1 1 0 01-1.414-1.414L13.586 8H12z" clip-rule="evenodd"/></path></svg>
                                                 Entrée

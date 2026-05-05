@@ -15,8 +15,13 @@
             </div>
 
             <div>
+                <label class="block text-sm font-medium text-white/80">Type de mouvement</label>
+                <p class="mt-1 text-sm text-white/90">{{ $movement->movement_type === 'entree' ? 'Entrée' : 'Sortie' }}</p>
+            </div>
+
+            <div>
                 <label class="block text-sm font-medium text-white/80">Quantité</label>
-                <p class="mt-1 text-sm text-white/90">{{ $movement->quantity }}</p>
+                <p class="mt-1 text-sm text-white/90">{{ $movement->movement_type === 'entree' ? ('+' . $movement->quantity) : ('-' . $movement->quantity) }}</p>
             </div>
 
             <div>

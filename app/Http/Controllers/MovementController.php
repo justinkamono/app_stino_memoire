@@ -2,22 +2,54 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\MovementRequest;
 use App\Models\Movement;
 use App\Models\Article;
+use App\Models\MovementHistory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 
 class MovementController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $movements = Movement::with('article')
-            ->orderBy('transaction_date', 'desc')
-            ->paginate(20);
+        $query = Movement::with('article')->orderBy('transaction_date', 'desc');
 
-        return view('movements.index', compact('movements'));
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('article', function ($q) use ($search) {
+                    $q->where('designation', 'like', "%{$search}%")
+                        ->orWhere('item_code', 'like', "%{$search}%");
+                })
+                ->orWhere('reference_jde', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('article_id')) {
+            $query->where('article_id', $request->input('article_id'));
+        }
+
+        if ($request->filled('movement_type')) {
+            $query->where('movement_type', $request->input('movement_type'));
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('transaction_date', '>=', $request->input('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('transaction_date', '<=', $request->input('date_to'));
+        }
+
+        $movements = $query->paginate(20)->withQueryString();
+        $articles = Article::orderBy('designation')->get();
+
+        return view('movements.index', compact('movements', 'articles'));
     }
 
     /**
@@ -32,22 +64,21 @@ class MovementController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(MovementRequest $request)
     {
-        $validated = $request->validate([
-            'article_id' => 'required|exists:articles,id',
-            'quantity' => 'required|integer',
-            'transaction_date' => 'required|date',
-            'production_tonnage' => 'nullable|numeric|min:0',
-            'reference_jde' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validated();
 
-        Movement::create($validated);
+        DB::transaction(function () use ($validated, &$movement) {
+            $movement = Movement::create($validated);
 
-        // Update article stock
-        $article = Article::find($validated['article_id']);
-        $article->current_stock += $validated['quantity'];
-        $article->save();
+            $article = Article::findOrFail($validated['article_id']);
+            $stockDelta = $validated['movement_type'] === 'entree' ? $validated['quantity'] : -$validated['quantity'];
+            $stockBefore = $article->current_stock;
+            $article->current_stock += $stockDelta;
+            $article->save();
+
+            $this->logStockHistory($movement, 'created', $article, $stockBefore, $article->current_stock, 'Création du mouvement');
+        });
 
         return redirect()->route('movements.index')
             ->with('success', 'Mouvement enregistré avec succès.');
@@ -74,27 +105,27 @@ class MovementController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Movement $movement)
+    public function update(MovementRequest $request, Movement $movement)
     {
-        $validated = $request->validate([
-            'article_id' => 'required|exists:articles,id',
-            'quantity' => 'required|integer',
-            'transaction_date' => 'required|date',
-            'production_tonnage' => 'nullable|numeric|min:0',
-            'reference_jde' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validated();
 
-        // Reverse previous stock change
-        $oldArticle = $movement->article;
-        $oldArticle->current_stock -= $movement->quantity;
-        $oldArticle->save();
+        DB::transaction(function () use ($validated, $movement) {
+            $oldArticle = $movement->article;
+            $oldDelta = $movement->movement_type === 'sortie' ? -$movement->quantity : $movement->quantity;
+            $oldStockBefore = $oldArticle->current_stock;
+            $oldArticle->current_stock -= $oldDelta;
+            $oldArticle->save();
 
-        $movement->update($validated);
+            $movement->update($validated);
 
-        // Apply new stock change
-        $newArticle = Article::find($validated['article_id']);
-        $newArticle->current_stock += $validated['quantity'];
-        $newArticle->save();
+            $newArticle = Article::findOrFail($validated['article_id']);
+            $newDelta = $validated['movement_type'] === 'entree' ? $validated['quantity'] : -$validated['quantity'];
+            $newStockBefore = $newArticle->current_stock;
+            $newArticle->current_stock += $newDelta;
+            $newArticle->save();
+
+            $this->logStockHistory($movement, 'updated', $newArticle, $newStockBefore, $newArticle->current_stock, 'Mouvement modifié');
+        });
 
         return redirect()->route('movements.index')
             ->with('success', 'Mouvement modifié avec succès.');
@@ -145,14 +176,37 @@ class MovementController extends Controller
      */
     public function destroy(Movement $movement)
     {
-        // Reverse stock change
-        $article = $movement->article;
-        $article->current_stock -= $movement->quantity;
-        $article->save();
+        DB::transaction(function () use ($movement) {
+            $article = $movement->article;
+            $stockBefore = $article->current_stock;
+            $stockDelta = $movement->movement_type === 'entree' ? -$movement->quantity : $movement->quantity;
+            $article->current_stock += $stockDelta;
+            $article->save();
 
-        $movement->delete();
+            $this->logStockHistory($movement, 'deleted', $article, $stockBefore, $article->current_stock, 'Mouvement supprimé');
+
+            $movement->delete();
+        });
 
         return redirect()->route('movements.index')
             ->with('success', 'Mouvement supprimé avec succès.');
+    }
+
+    protected function logStockHistory(Movement $movement, string $action, Article $article, int $stockBefore, int $stockAfter, string $notes)
+    {
+        MovementHistory::create([
+            'movement_id' => $movement->id,
+            'article_id' => $article->id,
+            'user_id' => Auth::id(),
+            'action' => $action,
+            'quantity' => $movement->quantity,
+            'movement_type' => $movement->movement_type,
+            'stock_before' => $stockBefore,
+            'stock_after' => $stockAfter,
+            'transaction_date' => $movement->transaction_date,
+            'reference_jde' => $movement->reference_jde,
+            'production_tonnage' => $movement->production_tonnage,
+            'notes' => $notes,
+        ]);
     }
 }

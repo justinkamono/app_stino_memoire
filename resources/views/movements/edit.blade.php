@@ -62,6 +62,16 @@
                 @error('transaction_date') <p class="text-red-400 text-sm mt-1">{{ $message }}</p> @enderror
             </div>
 
+            <!-- Movement Type -->
+            <div>
+                <label for="movement_type" class="block text-sm font-semibold text-slate-200 mb-3">Type de mouvement <span class="text-red-400">*</span></label>
+                <select name="movement_type" id="movement_type" class="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-4 py-3 text-white placeholder-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" required>
+                    <option value="entree" {{ old('movement_type', $movement->movement_type) === 'entree' ? 'selected' : '' }}>Entrée</option>
+                    <option value="sortie" {{ old('movement_type', $movement->movement_type) === 'sortie' ? 'selected' : '' }}>Sortie</option>
+                </select>
+                @error('movement_type') <p class="text-red-400 text-sm mt-1">{{ $message }}</p> @enderror
+            </div>
+
             <!-- Quantity -->
             <div>
                 <label for="quantity" class="block text-sm font-semibold text-slate-200 mb-3">
@@ -72,8 +82,8 @@
                         Quantité
                     </span>
                 </label>
-                <input type="number" name="quantity" id="quantity" value="{{ old('quantity', $movement->quantity) }}" class="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-4 py-3 text-white placeholder-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" required>
-                <p class="text-slate-400 text-xs mt-2">Positif = Entrée | Négatif = Sortie</p>
+                <input type="number" min="0" name="quantity" id="quantity" value="{{ old('quantity', $movement->quantity) }}" class="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-4 py-3 text-white placeholder-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all" required>
+                <p class="text-slate-400 text-xs mt-2">Saisir une valeur positive. Le type détermine si c'est une entrée ou une sortie.</p>
                 @error('quantity') <p class="text-red-400 text-sm mt-1">{{ $message }}</p> @enderror
             </div>
 

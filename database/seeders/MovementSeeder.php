@@ -21,6 +21,7 @@ class MovementSeeder extends Seeder
                     'transaction_date' => now()->subDays(50 - ($i * 5)),
                     'reference_jde' => 'MOV-' . $article->item_code . '-' . $i,
                     'quantity' => rand(10, 100),
+                    'movement_type' => rand(0, 1) ? 'entree' : 'sortie',
                     'production_tonnage' => rand(1, 10)
                 ]);
             }

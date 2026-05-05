@@ -21,7 +21,7 @@
             </div>
             <div>
                 <h3 class="font-bold @if($pythonServiceStatus['status'] === 'online') text-emerald-900 @else text-red-900 @endif">
-                    Service IA Python - @if($pythonServiceStatus['status'] === 'online') <span class="text-emerald-600">En ligne</span> @else <span class="text-red-600">Indisponible</span> @endif
+                    Service IA - @if($pythonServiceStatus['status'] === 'online') <span class="text-emerald-600">En ligne</span> @else <span class="text-red-600">Indisponible</span> @endif
                 </h3>
                 <p class="text-sm @if($pythonServiceStatus['status'] === 'online') text-emerald-700 @else text-red-700 @endif">
                     {{ $pythonServiceStatus['message'] }}
@@ -47,7 +47,7 @@
                 </div>
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Stock Total</span>
             </div>
-            <p class="text-3xl font-bold text-slate-900 mb-2">${{ number_format(rand(150000, 500000), 0, ',', ' ') }}</p>
+            <p class="text-3xl font-bold text-slate-900 mb-2">${{ number_format($totalStockValue, 0, ',', ' ') }}</p>
             <p class="text-sm text-slate-600 mb-4">Valeur instantanée du stock</p>
             <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                 <div class="h-full w-3/4 bg-gradient-to-r from-orange-400 to-orange-600 rounded-full"></div>
@@ -64,10 +64,11 @@
                 </div>
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Articles</span>
             </div>
-            <p class="text-3xl font-bold text-slate-900 mb-2">{{ \App\Models\Article::count() }}</p>
+            <p class="text-3xl font-bold text-slate-900 mb-2">{{ $totalArticles }}</p>
             <p class="text-sm text-slate-600 mb-4">Références maintenues</p>
             <div class="flex gap-2">
-                <span class="badge-success text-xs">{{ \App\Models\Article::where('current_stock', '>', 0)->count() }} actifs</span>
+                <span class="badge-success text-xs">{{ $activeArticles }} actifs</span>
+                <span class="badge-warning text-xs">{{ $criticalArticles }} critiques</span>
             </div>
         </div>
 
@@ -81,10 +82,10 @@
                 </div>
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Précision IA</span>
             </div>
-            <p class="text-3xl font-bold text-slate-900 mb-2">94.2%</p>
+            <p class="text-3xl font-bold text-slate-900 mb-2">{{ $aiAccuracyPercentage }}%</p>
             <p class="text-sm text-slate-600 mb-4">Modèle Random Forest</p>
             <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full w-11/12 bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full"></div>
+                <div class="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full" style="width: {{ $aiAccuracyPercentage }}%;"></div>
             </div>
         </div>
 
@@ -98,7 +99,7 @@
                 </div>
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Prédictions</span>
             </div>
-            <p class="text-3xl font-bold text-slate-900 mb-2">{{ \App\Models\Prediction::count() }}</p>
+            <p class="text-3xl font-bold text-slate-900 mb-2">{{ $activePredictions->count() }}</p>
             <p class="text-sm text-slate-600 mb-4">Analyses en cours</p>
             <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                 <div class="h-full w-2/3 bg-gradient-to-r from-violet-400 to-violet-600 rounded-full"></div>
@@ -131,30 +132,58 @@
                     <div class="grid grid-cols-3 gap-4">
                         <div class="card-subtle p-4">
                             <p class="text-xs text-slate-600 mb-1 font-semibold">Article</p>
-                            <p class="font-bold text-slate-900 text-lg">Pneu 797</p>
-                            <p class="text-xs text-slate-500 mt-2">Catégorie A</p>
+                            <p class="font-bold text-slate-900 text-lg">{{ $latestPrediction ? $latestPrediction->article->designation : 'Aucune prédiction' }}</p>
+                            <p class="text-xs text-slate-500 mt-2">{{ $latestPrediction ? $latestPrediction->article->category : '' }}</p>
                         </div>
                         <div class="card-subtle p-4">
                             <p class="text-xs text-slate-600 mb-1 font-semibold">Stock Prédit</p>
-                            <p class="font-bold text-slate-900 text-lg">45 unités</p>
-                            <p class="text-xs text-orange-600 mt-2 font-semibold">↓ -8%</p>
+                            <p class="font-bold text-slate-900 text-lg">{{ $latestPrediction ? number_format($latestPrediction->predicted_demand, 0) : 0 }} unités</p>
+                            <p class="text-xs text-orange-600 mt-2 font-semibold">
+                                @if($latestPrediction)
+                                    @php
+                                        $currentStock = $latestPrediction->article->current_stock ?? 0;
+                                        $predicted = $latestPrediction->predicted_demand;
+                                        $change = (($predicted - $currentStock) / max($currentStock, 1)) * 100;
+                                    @endphp
+                                    @if($change > 0) ↑ @else ↓ @endif {{ number_format(abs($change), 0) }}%
+                                @endif
+                            </p>
                         </div>
                         <div class="card-subtle p-4">
                             <p class="text-xs text-slate-600 mb-1 font-semibold">Confiance</p>
-                            <p class="font-bold text-emerald-600 text-lg">92%</p>
-                            <p class="text-xs text-slate-500 mt-2">Très haute</p>
+                            <p class="font-bold text-emerald-600 text-lg">{{ $latestPrediction ? number_format($latestPrediction->confidence_score * 100, 1) : 0 }}%</p>
+                            <p class="text-xs text-slate-500 mt-2">
+                                @if($latestPrediction)
+                                    @if($latestPrediction->confidence_score >= 0.9) Très haute
+                                    @elseif($latestPrediction->confidence_score >= 0.7) Haute
+                                    @elseif($latestPrediction->confidence_score >= 0.5) Moyenne
+                                    @else Faible @endif
+                                @endif
+                            </p>
                         </div>
                     </div>
                 </div>
 
                 <!-- Analysis Chart (simplified) -->
                 <div class="mb-6">
-                    <h4 class="text-sm font-bold text-slate-900 mb-4 uppercase tracking-widest">Tendance (Prochains 30j)</h4>
+                    <h4 class="text-sm font-bold text-slate-900 mb-4 uppercase tracking-widest">Tendance (30 derniers jours)</h4>
                     <div class="bg-gradient-to-b from-emerald-50 to-slate-50 rounded-xl p-6 border border-slate-200 h-48 flex items-end gap-1 justify-between">
-                        <!-- Simplified bar chart -->
-                        @for($i = 0; $i < 12; $i++)
-                        <div class="flex-1 bg-gradient-to-t from-orange-400 to-orange-300 rounded-t-lg hover:from-orange-500 hover:to-orange-400 transition-all duration-300" style="height: {{ 20 + rand(10, 60) }}%;"></div>
-                        @endfor
+                        @php
+                            $maxValue = !empty($chartData) ? max($chartData) : 1;
+                            $dates = array_keys($chartData);
+                            $values = array_values($chartData);
+                        @endphp
+                        @if(!empty($chartData))
+                            @foreach($values as $value)
+                                @php $height = $maxValue > 0 ? ($value / $maxValue) * 80 + 20 : 20; @endphp
+                                <div class="flex-1 bg-gradient-to-t from-orange-400 to-orange-300 rounded-t-lg hover:from-orange-500 hover:to-orange-400 transition-all duration-300" style="height: {{ $height }}%;"></div>
+                            @endforeach
+                        @else
+                            <!-- No data available -->
+                            <div class="flex-1 bg-gradient-to-t from-slate-300 to-slate-200 rounded-t-lg" style="height: 20%;"></div>
+                            <div class="flex-1 bg-gradient-to-t from-slate-300 to-slate-200 rounded-t-lg" style="height: 20%;"></div>
+                            <div class="flex-1 bg-gradient-to-t from-slate-300 to-slate-200 rounded-t-lg" style="height: 20%;"></div>
+                        @endif
                     </div>
                 </div>
 
@@ -188,41 +217,24 @@
             </div>
 
             <div class="divide-y divide-slate-200">
-                <!-- Alert 1 -->
+                @forelse($criticalAlerts as $alert)
                 <div class="p-4 hover:bg-slate-50 transition-colors duration-200 group">
                     <div class="flex items-start gap-3">
-                        <div class="w-2 h-2 rounded-full bg-red-500 mt-1.5 flex-shrink-0"></div>
+                        <div class="w-2 h-2 rounded-full @if($alert->current_stock <= 2) bg-red-500 @elseif($alert->current_stock <= 5) bg-amber-500 @else bg-blue-500 @endif mt-1.5 flex-shrink-0"></div>
                         <div class="flex-1 min-w-0">
-                            <p class="font-semibold text-slate-900 text-sm">Stock Critique</p>
-                            <p class="text-xs text-slate-600 mt-1">Pneu 797 (2 unités)</p>
-                            <p class="text-xs text-red-600 font-semibold mt-1">Action requise</p>
+                            <p class="font-semibold text-slate-900 text-sm">{{ $alert->designation }}</p>
+                            <p class="text-xs text-slate-600 mt-1">{{ $alert->current_stock }} unités restantes</p>
+                            <p class="text-xs @if($alert->current_stock <= 2) text-red-600 @elseif($alert->current_stock <= 5) text-amber-600 @else text-blue-600 @endif font-semibold mt-1">
+                                @if($alert->current_stock <= 2) Action requise @elseif($alert->current_stock <= 5) Attention @else Vérifier @endif
+                            </p>
                         </div>
                     </div>
                 </div>
-
-                <!-- Alert 2 -->
-                <div class="p-4 hover:bg-slate-50 transition-colors duration-200 group">
-                    <div class="flex items-start gap-3">
-                        <div class="w-2 h-2 rounded-full bg-amber-500 mt-1.5 flex-shrink-0"></div>
-                        <div class="flex-1 min-w-0">
-                            <p class="font-semibold text-slate-900 text-sm">Stock Faible</p>
-                            <p class="text-xs text-slate-600 mt-1">Couronne 205 (8 unités)</p>
-                            <p class="text-xs text-amber-600 font-semibold mt-1">Attention</p>
-                        </div>
-                    </div>
+                @empty
+                <div class="p-4 text-center text-slate-500">
+                    <p class="text-sm">Aucune alerte critique</p>
                 </div>
-
-                <!-- Alert 3 -->
-                <div class="p-4 hover:bg-slate-50 transition-colors duration-200 group">
-                    <div class="flex items-start gap-3">
-                        <div class="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0"></div>
-                        <div class="flex-1 min-w-0">
-                            <p class="font-semibold text-slate-900 text-sm">Mouvement Anormal</p>
-                            <p class="text-xs text-slate-600 mt-1">Articulation X-156</p>
-                            <p class="text-xs text-blue-600 font-semibold mt-1">Vérifier</p>
-                        </div>
-                    </div>
-                </div>
+                @endforelse
 
                 <!-- View All -->
                 <div class="p-4 text-center border-t border-slate-200">
@@ -241,20 +253,33 @@
                 <p class="text-sm text-slate-600 mt-1">Historique des 5 derniers mouvements</p>
             </div>
             <div class="divide-y divide-slate-200">
-                @for($i = 0; $i < 4; $i++)
+                @forelse($recentMovements as $movement)
                 <div class="p-4 hover:bg-slate-50 transition-colors duration-200">
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="font-semibold text-slate-900 text-sm">Article {{ $i + 1 }}</p>
-                            <p class="text-xs text-slate-600 mt-1">Entrée • {{ now()->subHours(rand(1, 24))->format('H:i') }}</p>
+                            <p class="font-semibold text-slate-900 text-sm">{{ $movement->article->designation ?? 'Article inconnu' }}</p>
+                            <p class="text-xs text-slate-600 mt-1">
+                                @if($movement->movement_type === 'entree')
+                                    Entrée
+                                @else
+                                    Sortie
+                                @endif
+                                • {{ $movement->transaction_date->format('H:i') }}
+                            </p>
                         </div>
                         <div class="text-right">
-                            <p class="font-bold text-emerald-600 text-sm">+{{ rand(5, 20) }}</p>
+                            <p class="font-bold @if($movement->movement_type === 'entree') text-emerald-600 @else text-red-600 @endif text-sm">
+                                @if($movement->movement_type === 'entree') + @else - @endif{{ $movement->quantity }}
+                            </p>
                             <p class="text-xs text-slate-600">unités</p>
                         </div>
                     </div>
                 </div>
-                @endfor
+                @empty
+                <div class="p-4 text-center text-slate-500">
+                    <p class="text-sm">Aucun mouvement récent</p>
+                </div>
+                @endforelse
             </div>
         </div>
 
@@ -265,53 +290,28 @@
                 <p class="text-sm text-slate-600 mt-1">Prédictions et rappels importants</p>
             </div>
             <div class="divide-y divide-slate-200">
+                @forelse($activePredictions as $prediction)
                 <div class="p-4 hover:bg-slate-50 transition-colors duration-200">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center flex-shrink-0">
-                            <svg class="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        <div class="w-10 h-10 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0">
+                            <svg class="w-5 h-5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5a4 4 0 100-8 4 4 0 000 8z"/>
                             </svg>
                         </div>
                         <div class="flex-1">
-                            <p class="font-semibold text-slate-900 text-sm">Inventaire Prévu</p>
-                            <p class="text-xs text-slate-600">Demain à 9h00</p>
+                            <p class="font-semibold text-slate-900 text-sm">{{ $prediction->article->designation ?? 'Article inconnu' }}</p>
+                            <p class="text-xs text-slate-600">Prédiction • {{ $prediction->target_period->format('d/m') }}</p>
+                            <p class="text-xs text-violet-600 font-semibold">{{ number_format($prediction->confidence_score * 100, 1) }}% confiance</p>
                         </div>
                     </div>
                 </div>
-
-                <div class="p-4 hover:bg-slate-50 transition-colors duration-200">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                            <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                            </svg>
-                        </div>
-                        <div class="flex-1">
-                            <p class="font-semibold text-slate-900 text-sm">Prédiction IA</p>
-                            <p class="text-xs text-slate-600">Analyse complète dans 2h</p>
-                        </div>
-                    </div>
+                @empty
+                <div class="p-4 text-center text-slate-500">
+                    <p class="text-sm">Aucun événement prévu</p>
+                    <p class="text-xs mt-1">Les prédictions apparaîtront ici</p>
                 </div>
-
-                <div class="p-4 hover:bg-slate-50 transition-colors duration-200">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
-                            <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                            </svg>
-                        </div>
-                        <div class="flex-1">
-                            <p class="font-semibold text-slate-900 text-sm">Rapport Mensuel</p>
-                            <p class="text-xs text-slate-600">Dimanche 30 mars</p>
-                        </div>
-                    </div>
-                </div>
+                @endforelse
             </div>
-        </div>
-    </div>
-</div>
-
-<script>
     // Mettre à jour l'heure du service Python en temps réel
     function updateServiceTime() {
         const now = new Date();
