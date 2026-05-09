@@ -48,6 +48,7 @@ class PythonIAService
                 return [
                     'error' => true,
                     'message' => 'Réponse IA invalide : résultats manquants.',
+                    'details' => $data,
                 ];
             }
 
@@ -100,14 +101,42 @@ class PythonIAService
      */
     private function storePrediction($articleId, $results)
     {
+        $predictedDemand = $results['predicted_demand'] ?? $results['predicted_demand_next_month'] ?? null;
+
+        if ($predictedDemand === null) {
+            throw new \InvalidArgumentException('Réponse IA invalide : clé predicted_demand manquante.');
+        }
+
         return Prediction::create([
             'article_id' => $articleId,
             'prediction_date' => now(),
             'target_period' => now()->addMonth()->startOfMonth(),
-            'predicted_demand' => $results['predicted_demand'],
-            'suggested_reorder_point' => $results['reorder_point'],
-            'suggested_eoq' => $results['suggested_eoq'],
-            'confidence_score' => $results['confidence_score'] * 100,
+            'predicted_demand' => (int) round($predictedDemand),
+            'suggested_reorder_point' => $results['reorder_point'] ?? 0,
+            'predicted_safety_stock' => $results['safety_stock'] ?? 0,
+            'suggested_eoq' => $results['suggested_eoq'] ?? 0,
+            'confidence_score' => $this->deriveConfidenceScore($articleId, $results),
         ]);
+    }
+
+    private function deriveConfidenceScore(int $articleId, array $results): float
+    {
+        $confidence = $results['confidence_score'] ?? $results['model_confidence'] ?? null;
+
+        if (!is_numeric($confidence)) {
+            $confidence = null;
+        }
+
+        $confidenceValue = $confidence !== null ? abs((float) $confidence) : 0.0;
+
+        if ($confidenceValue === 0.0) {
+            $article = Article::withCount('movements')->find($articleId);
+            $count = $article?->movements_count ?? 0;
+            if ($count >= 5) {
+                $confidenceValue = min(1.0, 0.15 + 0.1 * ($count - 5));
+            }
+        }
+
+        return (float) round(min(1.0, max(0.0, $confidenceValue)) * 100, 2);
     }
 }

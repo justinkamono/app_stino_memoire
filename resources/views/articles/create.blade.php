@@ -81,7 +81,7 @@
                 <div class="grid grid-cols-2 gap-6">
                     <!-- Prix Unitaire -->
                     <div>
-                        <label for="unit_price" class="block text-sm font-semibold mb-2 text-white">Prix Unitaire (€) <span class="text-red-400">*</span></label>
+                        <label for="unit_price" class="block text-sm font-semibold mb-2 text-white">Prix Unitaire ($) <span class="text-red-400">*</span></label>
                         <input 
                             type="number" 
                             step="0.01" 
@@ -126,6 +126,22 @@
                         required
                     >
                     @error('current_stock') 
+                        <p class="text-red-400 text-sm mt-1">{{ $message }}</p> 
+                    @enderror
+                </div>
+
+                <!-- Seuil de Sécurité -->
+                <div>
+                    <label for="safety_stock" class="block text-sm font-semibold mb-2 text-white">Seuil de sécurité (unités) <span class="text-red-400">*</span></label>
+                    <input 
+                        type="number" 
+                        name="safety_stock" 
+                        id="safety_stock" 
+                        value="{{ old('safety_stock', 0) }}"
+                        class="w-full px-4 py-3 rounded-lg bg-slate-700/50 border border-slate-600 text-white placeholder-slate-500 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                        required
+                    >
+                    @error('safety_stock') 
                         <p class="text-red-400 text-sm mt-1">{{ $message }}</p> 
                     @enderror
                 </div>

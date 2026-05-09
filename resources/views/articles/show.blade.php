@@ -107,6 +107,24 @@
                         <p class="text-slate-500 text-xs mt-2">historiques</p>
                     </div>
                 </div>
+
+                <!-- Seuil de sécurité -->
+                <div class="group relative rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 p-5 border border-slate-700 hover:border-red-500/50 transition-all duration-300 overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-br from-red-500/0 to-red-500/0 group-hover:from-red-500/5 group-hover:to-red-500/10 transition-all"></div>
+                    <div class="relative">
+                        <div class="flex items-center justify-between mb-3">
+                            <p class="text-slate-400 text-sm font-semibold uppercase tracking-wide">Seuil de sécurité</p>
+                            <svg class="w-5 h-5 text-red-400 opacity-60" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M5 11a1 1 0 011-1h8a1 1 0 110 2H6a1 1 0 01-1-1z" clip-rule="evenodd"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white">{{ number_format($article->safety_stock) }}</h3>
+                        <p class="text-slate-500 text-xs mt-2">unités minimum</p>
+                        @if($article->current_stock <= $article->safety_stock)
+                            <p class="text-red-400 text-xs mt-3 font-semibold">Attention : stock critique ou rupture imminente</p>
+                        @endif
+                    </div>
+                </div>
             </div>
 
             <!-- GRAPH CONTAINER -->
@@ -268,6 +286,14 @@
                             <div class="bg-white/5 rounded-lg p-4 border border-slate-700/50">
                                 <p class="text-xs text-slate-400 uppercase tracking-wide mb-2">Point de Commande</p>
                                 <p class="text-xl font-bold text-white">{{ (int) $latestPrediction->suggested_reorder_point }} u</p>
+                                <p class="text-xs text-slate-500 mt-1">Calculé à partir de la demande prédite et du seuil IA.</p>
+                            </div>
+
+                            <!-- IA Safety Stock -->
+                            <div class="bg-white/5 rounded-lg p-4 border border-slate-700/50">
+                                <p class="text-xs text-slate-400 uppercase tracking-wide mb-2">Seuil de sécurité IA</p>
+                                <p class="text-xl font-bold text-orange-300">{{ (int) $latestPrediction->predicted_safety_stock }} u</p>
+                                <p class="text-xs text-slate-500 mt-1">Seuil calculé par le modèle.</p>
                             </div>
 
                             <!-- EOQ -->

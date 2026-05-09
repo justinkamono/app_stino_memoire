@@ -19,6 +19,7 @@ class Article extends Model
         'unit_price',
         'lead_time_days',
         'current_stock',
+        'safety_stock',
         'is_critical'
     ];
 
@@ -29,6 +30,7 @@ class Article extends Model
         'unit_price' => 'decimal:2',
         'lead_time_days' => 'integer',
         'current_stock' => 'integer',
+        'safety_stock' => 'integer',
         'is_critical' => 'boolean',
     ];
 

@@ -45,8 +45,8 @@ class DashboardController extends Controller
             ->limit(3)
             ->get();
 
-        // Articles en rupture ou stock faible
-        $criticalAlerts = Article::where('current_stock', '<=', 5)
+        // Articles en rupture ou en dessous du seuil de sécurité
+        $criticalAlerts = Article::whereColumn('current_stock', '<=', 'safety_stock')
             ->orderBy('current_stock', 'asc')
             ->limit(3)
             ->get();
@@ -54,7 +54,7 @@ class DashboardController extends Controller
         // Calcul de la précision IA (moyenne des scores de confiance des prédictions récentes)
         $aiAccuracy = Prediction::where('prediction_date', '>=', now()->subDays(30))
             ->avg('confidence_score') ?? 0;
-        $aiAccuracyPercentage = round($aiAccuracy * 100, 1);
+        $aiAccuracyPercentage = round($aiAccuracy, 1);
 
         // Dernière prédiction
         $latestPrediction = Prediction::with('article')

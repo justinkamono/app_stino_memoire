@@ -13,14 +13,27 @@ class ArticleController extends Controller
     /**
      * Affiche la liste des articles avec leurs dernières prédictions.
      */
-    public function index()
+    public function index(Request $request)
     {
         // Récupère tous les articles avec la prédiction la plus récente
-        $articles = Article::with(['predictions' => function($query) {
+        $query = Article::with(['predictions' => function($query) {
             $query->latest()->limit(1);
-        }])->get();
+        }]);
 
-        return view('articles.index', compact('articles'));
+        // Ajouter le filtre de recherche
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function($q) use ($search) {
+                $q->where('item_code', 'like', '%' . $search . '%')
+                  ->orWhere('designation', 'like', '%' . $search . '%')
+                  ->orWhere('category', 'like', '%' . $search . '%');
+            });
+        }
+
+        $articles = $query->get();
+        $search = $request->input('search', '');
+
+        return view('articles.index', compact('articles', 'search'));
     }
 
     /**
@@ -48,6 +61,7 @@ class ArticleController extends Controller
             'unit_price'     => 'required|numeric|min:0',
             'lead_time_days' => 'required|integer|min:1',
             'current_stock'  => 'required|integer|min:0',
+            'safety_stock'   => 'required|integer|min:0',
             'is_critical'    => 'required|boolean',
         ]);
 
@@ -97,6 +111,7 @@ class ArticleController extends Controller
             'unit_price'     => 'required|numeric|min:0',
             'lead_time_days' => 'required|integer|min:1',
             'current_stock'  => 'required|integer|min:0',
+            'safety_stock'   => 'required|integer|min:0',
             'is_critical'    => 'required|boolean',
         ]);
 
@@ -127,6 +142,10 @@ class ArticleController extends Controller
      */
     public function predict(Article $article, PythonIAService $iaService)
     {
+        if ($article->movements()->count() < 5) {
+            return back()->with('error', 'Impossible de lancer l’analyse : cet article doit avoir au moins 5 mouvements.');
+        }
+
         $result = $iaService->predictStock($article->id);
 
         if (isset($result['error']) && $result['error']) {

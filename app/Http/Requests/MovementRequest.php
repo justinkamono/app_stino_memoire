@@ -26,7 +26,7 @@ class MovementRequest extends FormRequest
             'article_id' => 'required|exists:articles,id',
             'quantity' => 'required|integer|min:0',
             'movement_type' => 'required|in:entree,sortie',
-            'transaction_date' => 'required|date',
+            'transaction_date' => 'nullable|date',
             'production_tonnage' => 'nullable|numeric|min:0',
             'reference_jde' => 'nullable|string|max:255',
         ];
@@ -37,6 +37,12 @@ class MovementRequest extends FormRequest
         if ($this->has('quantity')) {
             $this->merge([
                 'quantity' => abs((int) $this->input('quantity')),
+            ]);
+        }
+
+        if (!$this->filled('transaction_date')) {
+            $this->merge([
+                'transaction_date' => now()->toDateTimeString(),
             ]);
         }
     }

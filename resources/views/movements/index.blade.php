@@ -9,7 +9,7 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-3xl font-bold text-slate-900">Mouvements de Stock</h1>
-            <p class="text-slate-600 mt-2">{{ $movements->count() }} mouvement(s) enregistré(s)</p>
+            <p class="text-slate-600 mt-2">{{ $movements->total() }} mouvement(s) enregistré(s)</p>
         </div>
         <a href="{{ route('movements.create') }}" class="btn-primary btn-lg shadow-lg">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

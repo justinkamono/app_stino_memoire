@@ -12,6 +12,7 @@ class Prediction extends Model
         'target_period',
         'predicted_demand',
         'suggested_reorder_point',
+        'predicted_safety_stock',
         'suggested_eoq',
         'confidence_score'
     ];
@@ -19,6 +20,7 @@ class Prediction extends Model
     protected $casts = [
         'prediction_date' => 'datetime',
         'target_period' => 'datetime',
+        'predicted_safety_stock' => 'integer',
         'confidence_score' => 'float',
     ];
 

@@ -19,6 +19,38 @@
         </a>
     </div>
 
+    <!-- SEARCH BAR -->
+    <div class="card p-6">
+        <form method="GET" action="{{ route('predictions.index') }}" class="flex items-center gap-2">
+            <div class="flex-1 relative">
+                <svg class="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input 
+                    type="text" 
+                    name="search" 
+                    placeholder="Rechercher par code article ou désignation..." 
+                    value="{{ $search }}"
+                    class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all"
+                />
+            </div>
+            <button 
+                type="submit" 
+                class="px-6 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors font-medium"
+            >
+                Rechercher
+            </button>
+            @if($search)
+            <a 
+                href="{{ route('predictions.index') }}" 
+                class="px-6 py-2 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 transition-colors font-medium"
+            >
+                Réinitialiser
+            </a>
+            @endif
+        </form>
+    </div>
+
     <!-- PREDICTIONS GRID -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse($predictions as $prediction)
@@ -44,12 +76,12 @@
                 <div class="p-4 rounded-lg bg-gradient-to-br from-violet-50 to-violet-100 border border-violet-200">
                     <div class="flex items-center justify-between mb-3">
                         <p class="text-xs font-bold text-slate-900 uppercase tracking-widest">Confiance IA</p>
-                        <p class="text-2xl font-bold text-violet-600">{{ round($prediction->confidence_score * 1,00) }}%</p>
+                        <p class="text-2xl font-bold text-violet-600">{{ round($prediction->confidence_score, 1) }}%</p>
                     </div>
                     <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                         <div 
                             class="h-full bg-gradient-to-r from-violet-400 to-violet-600 transition-all duration-500"
-                            style="width: {{ $prediction->confidence_score * 100 }}%"
+                            style="width: {{ min(100, $prediction->confidence_score) }}%"
                         ></div>
                     </div>
                 </div>

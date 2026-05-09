@@ -128,6 +128,22 @@
                     @enderror
                 </div>
 
+                <!-- Seuil de Sécurité -->
+                <div>
+                    <label for="safety_stock" class="block text-sm font-semibold mb-2 text-white">Seuil de sécurité (unités) <span class="text-red-400">*</span></label>
+                    <input 
+                        type="number" 
+                        name="safety_stock" 
+                        id="safety_stock" 
+                        value="{{ old('safety_stock', $article->safety_stock) }}"
+                        class="w-full px-4 py-3 rounded-lg bg-slate-700/50 border border-slate-600 text-white placeholder-slate-500 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                        required
+                    >
+                    @error('safety_stock') 
+                        <p class="text-red-400 text-sm mt-1">{{ $message }}</p> 
+                    @enderror
+                </div>
+
                 <!-- Article Critique -->
                 <div class="pt-4 border-t border-slate-700">
                     <label class="flex items-center gap-3 cursor-pointer">

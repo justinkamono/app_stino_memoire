@@ -29,6 +29,7 @@ class MovementControllerTest extends TestCase
             'unit_price' => 100,
             'lead_time_days' => 10,
             'current_stock' => 0,
+            'safety_stock' => 0,
             'is_critical' => false,
         ]);
 
@@ -72,6 +73,7 @@ class MovementControllerTest extends TestCase
             'unit_price' => 50,
             'lead_time_days' => 5,
             'current_stock' => 5,  // Start with 5
+            'safety_stock' => 0,
             'is_critical' => false,
         ]);
 
@@ -121,6 +123,7 @@ class MovementControllerTest extends TestCase
             'unit_price' => 75,
             'lead_time_days' => 7,
             'current_stock' => 20,
+            'safety_stock' => 0,
             'is_critical' => false,
         ]);
 
@@ -158,6 +161,7 @@ class MovementControllerTest extends TestCase
             'unit_price' => 100,
             'lead_time_days' => 10,
             'current_stock' => 0,
+            'safety_stock' => 0,
             'is_critical' => false,
         ]);
 

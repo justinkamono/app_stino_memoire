@@ -11,13 +11,24 @@ class PredictionController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $predictions = Prediction::with('article')
-            ->orderBy('prediction_date', 'desc')
-            ->paginate(20);
+        $query = Prediction::with('article')
+            ->orderBy('prediction_date', 'desc');
 
-        return view('predictions.index', compact('predictions'));
+        // Ajouter le filtre de recherche
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->whereHas('article', function($q) use ($search) {
+                $q->where('item_code', 'like', '%' . $search . '%')
+                  ->orWhere('designation', 'like', '%' . $search . '%');
+            })->orWhere('confidence_score', 'like', '%' . $search . '%');
+        }
+
+        $predictions = $query->paginate(20);
+        $search = $request->input('search', '');
+
+        return view('predictions.index', compact('predictions', 'search'));
     }
 
     /**

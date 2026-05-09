@@ -42,6 +42,7 @@ class ArticlePredictionTest extends TestCase
             'unit_price' => 120,
             'lead_time_days' => 7,
             'current_stock' => 10,
+            'safety_stock' => 0,
             'is_critical' => false,
         ]);
 
@@ -73,6 +74,7 @@ class ArticlePredictionTest extends TestCase
             'unit_price' => 75,
             'lead_time_days' => 14,
             'current_stock' => 5,
+            'safety_stock' => 0,
             'is_critical' => true,
         ]);
 

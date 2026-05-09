@@ -68,6 +68,14 @@ class MovementController extends Controller
     {
         $validated = $request->validated();
 
+        $article = Article::findOrFail($validated['article_id']);
+        $stockDelta = $validated['movement_type'] === 'entree' ? $validated['quantity'] : -$validated['quantity'];
+        $newStock = $article->current_stock + $stockDelta;
+
+        if ($newStock < $article->safety_stock) {
+            return back()->withInput()->with('error', 'Mouvement refusé : le stock ne peut pas descendre sous le seuil de sécurité de ' . $article->safety_stock . ' unités.');
+        }
+
         DB::transaction(function () use ($validated, &$movement) {
             $movement = Movement::create($validated);
 
@@ -109,17 +117,37 @@ class MovementController extends Controller
     {
         $validated = $request->validated();
 
-        DB::transaction(function () use ($validated, $movement) {
-            $oldArticle = $movement->article;
-            $oldDelta = $movement->movement_type === 'sortie' ? -$movement->quantity : $movement->quantity;
+        $oldArticle = $movement->article;
+        $oldDelta = $movement->movement_type === 'sortie' ? -$movement->quantity : $movement->quantity;
+        $oldArticleNewStock = $oldArticle->current_stock - $oldDelta;
+
+        $newArticle = Article::findOrFail($validated['article_id']);
+        $newDelta = $validated['movement_type'] === 'entree' ? $validated['quantity'] : -$validated['quantity'];
+
+        if ($oldArticle->id === $newArticle->id) {
+            $finalStock = $oldArticle->current_stock - $oldDelta + $newDelta;
+            if ($finalStock < $oldArticle->safety_stock) {
+                return back()->withInput()->with('error', 'Modification refusée : le stock final descendrait en dessous du seuil de sécurité de ' . $oldArticle->safety_stock . ' unités.');
+            }
+        } else {
+            if ($oldArticleNewStock < $oldArticle->safety_stock) {
+                return back()->withInput()->with('error', 'Modification refusée : la suppression de l’ancien mouvement ferait descendre le stock de l’article d’origine sous son seuil de sécurité.');
+            }
+
+            $newArticleNewStock = $newArticle->current_stock + $newDelta;
+            if ($newArticleNewStock < $newArticle->safety_stock) {
+                return back()->withInput()->with('error', 'Modification refusée : l’application du nouveau mouvement ferait descendre le stock sous le seuil de sécurité de ' . $newArticle->safety_stock . ' unités.');
+            }
+        }
+
+        DB::transaction(function () use ($validated, $movement, $oldArticle, $oldDelta, $newArticle, $newDelta) {
             $oldStockBefore = $oldArticle->current_stock;
             $oldArticle->current_stock -= $oldDelta;
             $oldArticle->save();
 
             $movement->update($validated);
 
-            $newArticle = Article::findOrFail($validated['article_id']);
-            $newDelta = $validated['movement_type'] === 'entree' ? $validated['quantity'] : -$validated['quantity'];
+            $newArticle->refresh();
             $newStockBefore = $newArticle->current_stock;
             $newArticle->current_stock += $newDelta;
             $newArticle->save();
@@ -176,10 +204,16 @@ class MovementController extends Controller
      */
     public function destroy(Movement $movement)
     {
-        DB::transaction(function () use ($movement) {
-            $article = $movement->article;
+        $article = $movement->article;
+        $stockDelta = $movement->movement_type === 'entree' ? -$movement->quantity : $movement->quantity;
+        $newStock = $article->current_stock + $stockDelta;
+
+        if ($newStock < $article->safety_stock) {
+            return back()->with('error', 'Suppression refusée : le retrait de ce mouvement ferait descendre le stock sous le seuil de sécurité de ' . $article->safety_stock . ' unités.');
+        }
+
+        DB::transaction(function () use ($movement, $article, $stockDelta) {
             $stockBefore = $article->current_stock;
-            $stockDelta = $movement->movement_type === 'entree' ? -$movement->quantity : $movement->quantity;
             $article->current_stock += $stockDelta;
             $article->save();
 

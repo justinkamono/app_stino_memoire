@@ -6,7 +6,11 @@
 @section('content')
 <div class="space-y-8 animate-slideUp">
     <!-- SERVICE STATUS ALERT -->
-    <div class="card p-4 flex items-center justify-between border-l-4 @if($pythonServiceStatus['status'] === 'online') border-l-emerald-500 bg-emerald-50 @else border-l-red-500 bg-red-50 @endif">
+    <div @class([
+        'card p-4 flex items-center justify-between border-l-4',
+        'border-l-emerald-500 bg-emerald-50' => $pythonServiceStatus['status'] === 'online',
+        'border-l-red-500 bg-red-50' => $pythonServiceStatus['status'] !== 'online',
+    ])>
         <div class="flex items-center gap-3">
             <div class="flex-shrink-0">
                 @if($pythonServiceStatus['status'] === 'online')
@@ -20,10 +24,17 @@
                 @endif
             </div>
             <div>
-                <h3 class="font-bold @if($pythonServiceStatus['status'] === 'online') text-emerald-900 @else text-red-900 @endif">
-                    Service IA - @if($pythonServiceStatus['status'] === 'online') <span class="text-emerald-600">En ligne</span> @else <span class="text-red-600">Indisponible</span> @endif
+                <h3 @class([
+                    'font-bold',
+                    'text-emerald-900' => $pythonServiceStatus['status'] === 'online',
+                    'text-red-900' => $pythonServiceStatus['status'] !== 'online',
+                ])>
+                    Service IA - 
+                    <span @class(['text-emerald-600' => $pythonServiceStatus['status'] === 'online', 'text-red-600' => $pythonServiceStatus['status'] !== 'online'])>
+                        {{ $pythonServiceStatus['status'] === 'online' ? 'En ligne' : 'Indisponible' }}
+                    </span>
                 </h3>
-                <p class="text-sm @if($pythonServiceStatus['status'] === 'online') text-emerald-700 @else text-red-700 @endif">
+                <p @class(['text-sm', 'text-emerald-700' => $pythonServiceStatus['status'] === 'online', 'text-red-700' => $pythonServiceStatus['status'] !== 'online'])>
                     {{ $pythonServiceStatus['message'] }}
                 </p>
             </div>
@@ -34,6 +45,44 @@
             </p>
         </div>
     </div>
+
+    @if($criticalAlerts->isNotEmpty())
+    <div class="card bg-red-50 border border-red-200 p-4 mb-6">
+        <div class="flex items-center justify-between gap-4 mb-4">
+            <div>
+                <h3 class="font-bold text-red-900">Alerte rupture de stock</h3>
+                <p class="text-sm text-red-700 mt-1">{{ $criticalAlerts->count() }} article(s) en dessous de leur seuil de sécurité.</p>
+            </div>
+            <div class="text-right">
+                <p class="font-bold text-red-900">{{ $criticalAlerts->count() }}</p>
+                <p class="text-xs text-red-600">Articles à surveiller</p>
+            </div>
+        </div>
+        <div class="grid gap-3 lg:grid-cols-3">
+            @foreach($criticalAlerts as $alert)
+            <div class="rounded-2xl bg-white/90 p-4 border border-red-200 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <div>
+                        <p class="text-xs uppercase tracking-wide text-slate-500">{{ $alert->item_code }}</p>
+                        <p class="font-bold text-slate-900">{{ $alert->designation }}</p>
+                    </div>
+                    <span class="text-xs font-semibold text-red-700">Critique</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-sm text-slate-600">
+                    <div class="bg-red-50 rounded-xl p-3">
+                        <p class="font-semibold text-red-700">{{ $alert->current_stock }}</p>
+                        <p class="mt-1">Stock actuel</p>
+                    </div>
+                    <div class="bg-slate-50 rounded-xl p-3">
+                        <p class="font-semibold text-slate-900">{{ $alert->safety_stock }}</p>
+                        <p class="mt-1">Seuil mini</p>
+                    </div>
+                </div>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
 
     <!-- BENTO GRID - KPI CARDS -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -83,7 +132,7 @@
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">Précision IA</span>
             </div>
             <p class="text-3xl font-bold text-slate-900 mb-2">{{ $aiAccuracyPercentage }}%</p>
-            <p class="text-sm text-slate-600 mb-4">Modèle Random Forest</p>
+            <p class="text-sm text-slate-600 mb-4">Precision du modele</p>
             <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                 <div class="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full" style="width: {{ $aiAccuracyPercentage }}%;"></div>
             </div>
@@ -140,23 +189,23 @@
                             <p class="font-bold text-slate-900 text-lg">{{ $latestPrediction ? number_format($latestPrediction->predicted_demand, 0) : 0 }} unités</p>
                             <p class="text-xs text-orange-600 mt-2 font-semibold">
                                 @if($latestPrediction)
-                                    @php
-                                        $currentStock = $latestPrediction->article->current_stock ?? 0;
-                                        $predicted = $latestPrediction->predicted_demand;
-                                        $change = (($predicted - $currentStock) / max($currentStock, 1)) * 100;
+                                    {{-- Idéalement, calculez cela dans le modèle Prediction --}}
+                                    @php 
+                                        $diff = $latestPrediction->predicted_demand - ($latestPrediction->article->current_stock ?? 0);
+                                        $pct = ($latestPrediction->article->current_stock ?? 0) > 0 ? ($diff / $latestPrediction->article->current_stock) * 100 : 0;
                                     @endphp
-                                    @if($change > 0) ↑ @else ↓ @endif {{ number_format(abs($change), 0) }}%
+                                    {{ $diff > 0 ? '↑' : '↓' }} {{ number_format(abs($pct), 0) }}%
                                 @endif
                             </p>
                         </div>
                         <div class="card-subtle p-4">
                             <p class="text-xs text-slate-600 mb-1 font-semibold">Confiance</p>
-                            <p class="font-bold text-emerald-600 text-lg">{{ $latestPrediction ? number_format($latestPrediction->confidence_score * 100, 1) : 0 }}%</p>
+                            <p class="font-bold text-emerald-600 text-lg">{{ $latestPrediction ? number_format($latestPrediction->confidence_score, 1) : 0 }}%</p>
                             <p class="text-xs text-slate-500 mt-2">
                                 @if($latestPrediction)
-                                    @if($latestPrediction->confidence_score >= 0.9) Très haute
-                                    @elseif($latestPrediction->confidence_score >= 0.7) Haute
-                                    @elseif($latestPrediction->confidence_score >= 0.5) Moyenne
+                                    @if($latestPrediction->confidence_score >= 90) Très haute
+                                    @elseif($latestPrediction->confidence_score >= 70) Haute
+                                    @elseif($latestPrediction->confidence_score >= 50) Moyenne
                                     @else Faible @endif
                                 @endif
                             </p>
@@ -189,12 +238,12 @@
 
                 <!-- Action Buttons -->
                 <div class="flex gap-3">
-                    <button class="btn-primary flex-1">
+                    <a href="{{ route('predictions.index') }}" class="btn-primary flex-1 inline-flex items-center justify-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                         </svg>
-                        Lancer Analyse
-                    </button>
+                        Accéder aux Prédictions
+                    </a>
                     <button class="btn-secondary flex-1">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -219,14 +268,16 @@
             <div class="divide-y divide-slate-200">
                 @forelse($criticalAlerts as $alert)
                 <div class="p-4 hover:bg-slate-50 transition-colors duration-200 group">
-                    <div class="flex items-start gap-3">
-                        <div class="w-2 h-2 rounded-full @if($alert->current_stock <= 2) bg-red-500 @elseif($alert->current_stock <= 5) bg-amber-500 @else bg-blue-500 @endif mt-1.5 flex-shrink-0"></div>
+                    <div class="flex items-center gap-3">
+                        <div @class([
+                            'w-2.5 h-2.5 rounded-full flex-shrink-0',
+                            'bg-red-500' => $alert->current_stock <= 2,
+                            'bg-amber-500' => $alert->current_stock > 2 && $alert->current_stock <= 5,
+                            'bg-blue-500' => $alert->current_stock > 5,
+                        ])></div>
                         <div class="flex-1 min-w-0">
                             <p class="font-semibold text-slate-900 text-sm">{{ $alert->designation }}</p>
                             <p class="text-xs text-slate-600 mt-1">{{ $alert->current_stock }} unités restantes</p>
-                            <p class="text-xs @if($alert->current_stock <= 2) text-red-600 @elseif($alert->current_stock <= 5) text-amber-600 @else text-blue-600 @endif font-semibold mt-1">
-                                @if($alert->current_stock <= 2) Action requise @elseif($alert->current_stock <= 5) Attention @else Vérifier @endif
-                            </p>
                         </div>
                     </div>
                 </div>
@@ -301,7 +352,7 @@
                         <div class="flex-1">
                             <p class="font-semibold text-slate-900 text-sm">{{ $prediction->article->designation ?? 'Article inconnu' }}</p>
                             <p class="text-xs text-slate-600">Prédiction • {{ $prediction->target_period->format('d/m') }}</p>
-                            <p class="text-xs text-violet-600 font-semibold">{{ number_format($prediction->confidence_score * 100, 1) }}% confiance</p>
+                            <p class="text-xs text-violet-600 font-semibold">{{ number_format($prediction->confidence_score, 1) }}% confiance</p>
                         </div>
                     </div>
                 </div>
@@ -312,24 +363,28 @@
                 </div>
                 @endforelse
             </div>
-    // Mettre à jour l'heure du service Python en temps réel
+        </div>
+    </div>
+
+<script>
+    const serverTime = new Date(@json($pythonServiceStatus['timestamp']->format('Y-m-d\\TH:i:sP')));
+    let currentTime = serverTime;
+
     function updateServiceTime() {
-        const now = new Date();
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const seconds = String(now.getSeconds()).padStart(2, '0');
+        currentTime = new Date(currentTime.getTime() + 1000);
+
+        const hours = String(currentTime.getHours()).padStart(2, '0');
+        const minutes = String(currentTime.getMinutes()).padStart(2, '0');
+        const seconds = String(currentTime.getSeconds()).padStart(2, '0');
         const timeString = `${hours}:${minutes}:${seconds}`;
-        
+
         const timeElement = document.getElementById('python-service-time');
         if (timeElement) {
             timeElement.textContent = timeString;
         }
     }
-    
-    // Mettre à jour immédiatement au chargement
+
     updateServiceTime();
-    
-    // Mettre à jour chaque seconde
     setInterval(updateServiceTime, 1000);
 </script>
 @endsection
