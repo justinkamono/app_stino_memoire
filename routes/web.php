@@ -24,18 +24,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     /**
      * GESTION DES ARTICLES ET IA
      */
-    // IMPORTANT : Cette route doit être AVANT le resource pour être prioritaire
+    // IMPORTANT : Ces routes doivent être AVANT le resource pour être prioritaire
     
+    Route::post('/articles/destroy-multiple', [ArticleController::class, 'destroyMultiple'])
+        ->name('articles.destroyMultiple');
 
     // CRUD Complet des Articles
     Route::resource('articles', ArticleController::class);
 
     Route::post('/articles/{article}/predict', [ArticleController::class, 'predict'])
         ->name('articles.predict');
-    
-    // Suppression en masse des articles
-    Route::post('/articles/destroy-multiple', [ArticleController::class, 'destroyMultiple'])
-        ->name('articles.destroyMultiple');
     
     // Export/Import Articles
     Route::get('/articles/export/excel', [ArticleController::class, 'exportExcel'])->name('articles.export.excel');
