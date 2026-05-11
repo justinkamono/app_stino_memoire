@@ -32,6 +32,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/articles/{article}/predict', [ArticleController::class, 'predict'])
         ->name('articles.predict');
+    
+    // Suppression en masse des articles
+    Route::post('/articles/destroy-multiple', [ArticleController::class, 'destroyMultiple'])
+        ->name('articles.destroyMultiple');
+    
+    // Export/Import Articles
+    Route::get('/articles/export/excel', [ArticleController::class, 'exportExcel'])->name('articles.export.excel');
+    Route::get('/articles/export/csv', [ArticleController::class, 'exportCsv'])->name('articles.export.csv');
+    Route::get('/articles/import', [ArticleController::class, 'showImport'])->name('articles.import.show');
+    Route::post('/articles/import', [ArticleController::class, 'importRetail'])->name('articles.import.store');
+    Route::post('/articles/import-sample', [ArticleController::class, 'importSample'])->name('articles.import.sample');
 
     /**
      * INVENTAIRE & MOUVEMENTS
@@ -51,6 +62,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Historique des prédictions
     Route::resource('predictions', PredictionController::class);
+    
+    // Export Prédictions
+    Route::get('/predictions/export/excel', [PredictionController::class, 'exportExcel'])->name('predictions.export.excel');
+    Route::get('/predictions/export/csv', [PredictionController::class, 'exportCsv'])->name('predictions.export.csv');
 
     // Simulations
     Route::get('/simulations', [SimulationController::class, 'index'])->name('simulations.index');

@@ -5,8 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Article;
 use App\Models\Movement;
 use App\Models\Prediction;
+use App\Exports\ArticlesExport;
+use App\Imports\RetailInventoryImport;
+use App\Jobs\GenerateAIPredictions;
 use Illuminate\Http\Request;
 use App\Services\PythonIAService;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ArticleController extends Controller
 {
@@ -153,5 +157,180 @@ class ArticleController extends Controller
         }
 
         return back()->with('success', 'Analyse IA terminée pour ' . $article->designation);
+    }
+
+    /**
+     * Exporte les articles en Excel
+     */
+    public function exportExcel()
+    {
+        return Excel::download(new ArticlesExport, 'articles_' . date('Y-m-d_H-i-s') . '.xlsx');
+    }
+
+    /**
+     * Exporte les articles en CSV
+     */
+    public function exportCsv()
+    {
+        return Excel::download(new ArticlesExport, 'articles_' . date('Y-m-d_H-i-s') . '.csv');
+    }
+
+    /**
+     * Affiche le formulaire d'import
+     */
+    public function showImport()
+    {
+        return view('articles.import');
+    }
+
+    /**
+     * Importe les données depuis le fichier retail_store_inventory.csv
+     */
+    public function importRetail(Request $request)
+    {
+        $validated = $request->validate([
+            'file' => 'required|file|mimes:csv,xlsx,xls|max:10240',
+        ]);
+
+        try {
+            $import = new RetailInventoryImport();
+            Excel::import($import, $request->file('file'));
+
+            $articlesCount = count($import->articlesCreated);
+            $movementsCount = $import->movementsCreated;
+            $errorCount = $import->errorCount;
+
+            $message = "✓ Import réussi ! ";
+            $message .= $articlesCount . " article(s) créé(s) ou mis à jour, ";
+            $message .= $movementsCount . " mouvement(s) enregistré(s)";
+
+            if ($errorCount > 0) {
+                $message .= " avec $errorCount erreur(s)";
+            }
+
+            if (!empty($import->errors)) {
+                $errorDetails = implode(" | ", array_slice($import->errors, 0, 5));
+                if (count($import->errors) > 5) {
+                    $errorDetails .= " ... et " . (count($import->errors) - 5) . " autres erreurs";
+                }
+                $message .= ". Détails: " . $errorDetails;
+            }
+
+            $message .= " • Les articles auront besoin de 5+ mouvements pour les analyses IA.";
+
+            GenerateAIPredictions::dispatch();
+            $message .= " Génération de prédictions en cours...";
+
+            return redirect()->route('articles.index')
+                ->with('success', $message);
+
+        } catch (\Exception $e) {
+            \Log::error('Import CSV Error', ['error' => $e->getMessage()]);
+            return back()->with('error', 'Erreur lors de l\'import : ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Importe un sample du fichier pour tester (100 premières lignes)
+     */
+    public function importSample(Request $request)
+    {
+        $validated = $request->validate([
+            'file' => 'required|file|mimes:csv,xlsx,xls|max:10240',
+        ]);
+
+        try {
+            $file = $request->file('file');
+            $handle = fopen($file->getRealPath(), 'r');
+            
+            $tempFile = storage_path('app/import_sample_' . time() . '.csv');
+            $tempHandle = fopen($tempFile, 'w');
+            
+            $lineCount = 0;
+            while ($line = fgets($handle) && $lineCount < 101) {
+                fwrite($tempHandle, $line);
+                $lineCount++;
+            }
+            
+            fclose($handle);
+            fclose($tempHandle);
+
+            $import = new RetailInventoryImport();
+            Excel::import($import, $tempFile);
+
+            $articlesCount = count($import->articlesCreated);
+            $movementsCount = $import->movementsCreated;
+
+            unlink($tempFile);
+
+            $message = "✓ Import Sample réussi ! " . $articlesCount . " article(s) et " . $movementsCount . " mouvement(s)";
+            if (!empty($import->errors)) {
+                foreach (array_slice($import->errors, 0, 2) as $error) {
+                    $message .= " • " . $error;
+                }
+            }
+
+            return redirect()->route('articles.index')
+                ->with('success', $message);
+
+        } catch (\Exception $e) {
+            \Log::error('Import Sample Error', ['error' => $e->getMessage()]);
+            return back()->with('error', 'Erreur lors de l\'import du sample : ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Supprime plusieurs articles en même temps avec tous leurs mouvements et prédictions
+     */
+    public function destroyMultiple(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => 'required|string',
+        ]);
+
+        $ids = array_filter(array_map('intval', explode(',', $validated['ids'])));
+
+        if (empty($ids)) {
+            return redirect()->route('articles.index')
+                ->with('error', 'Aucun article sélectionné.');
+        }
+
+        try {
+            $articlesDeleted = 0;
+            $movementsDeleted = 0;
+            $predictionsDeleted = 0;
+
+            foreach ($ids as $id) {
+                $article = Article::find($id);
+
+                if (!$article) {
+                    continue;
+                }
+
+                $movementsCount = $article->movements()->count();
+                $predictionsCount = $article->predictions()->count();
+
+                $article->predictions()->delete();
+                $predictionsDeleted += $predictionsCount;
+
+                $article->movements()->delete();
+                $movementsDeleted += $movementsCount;
+
+                $article->delete();
+                $articlesDeleted++;
+            }
+
+            $message = "✓ Suppression réussie ! ";
+            $message .= "$articlesDeleted article(s) supprimé(s), ";
+            $message .= "$movementsDeleted mouvement(s) supprimé(s), ";
+            $message .= "$predictionsDeleted prédiction(s) supprimée(s)";
+
+            return redirect()->route('articles.index')
+                ->with('success', $message);
+
+        } catch (\Exception $e) {
+            \Log::error('Bulk Delete Error', ['error' => $e->getMessage()]);
+            return back()->with('error', 'Erreur lors de la suppression : ' . $e->getMessage());
+        }
     }
 }

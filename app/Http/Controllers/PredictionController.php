@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Prediction;
+use App\Exports\PredictionsExport;
 use App\Models\Article;
+use App\Models\Prediction;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PredictionController extends Controller
 {
@@ -19,10 +21,10 @@ class PredictionController extends Controller
         // Ajouter le filtre de recherche
         if ($request->filled('search')) {
             $search = $request->input('search');
-            $query->whereHas('article', function($q) use ($search) {
-                $q->where('item_code', 'like', '%' . $search . '%')
-                  ->orWhere('designation', 'like', '%' . $search . '%');
-            })->orWhere('confidence_score', 'like', '%' . $search . '%');
+            $query->whereHas('article', function ($q) use ($search) {
+                $q->where('item_code', 'like', '%'.$search.'%')
+                    ->orWhere('designation', 'like', '%'.$search.'%');
+            })->orWhere('confidence_score', 'like', '%'.$search.'%');
         }
 
         $predictions = $query->paginate(20);
@@ -37,7 +39,8 @@ class PredictionController extends Controller
     public function create()
     {
         $articles = Article::orderBy('designation')->get();
-        return view('predictions.create', compact('articles'));
+
+        return view('predictions.create', compact('articles,p'));
     }
 
     /**
@@ -67,6 +70,7 @@ class PredictionController extends Controller
     public function show(Prediction $prediction)
     {
         $prediction->load('article');
+
         return view('predictions.show', compact('prediction'));
     }
 
@@ -76,6 +80,7 @@ class PredictionController extends Controller
     public function edit(Prediction $prediction)
     {
         $articles = Article::orderBy('designation')->get();
+
         return view('predictions.edit', compact('prediction', 'articles'));
     }
 
@@ -110,5 +115,20 @@ class PredictionController extends Controller
         return redirect()->route('predictions.index')
             ->with('success', 'Prédiction supprimée avec succès.');
     }
-    
+
+    /**
+     * Exporte les prédictions en Excel
+     */
+    public function exportExcel()
+    {
+        return Excel::download(new PredictionsExport, 'predictions_'.date('Y-m-d_H-i-s').'.xlsx');
+    }
+
+    /**
+     * Exporte les prédictions en CSV
+     */
+    public function exportCsv()
+    {
+        return Excel::download(new PredictionsExport, 'predictions_'.date('Y-m-d_H-i-s').'.csv');
+    }
 }

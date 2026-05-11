@@ -11,12 +11,46 @@
             <h1 class="text-3xl font-bold text-slate-900">Articles & Catalogue</h1>
             <p class="text-slate-600 mt-2">Gestion complète de {{ $articles->count() }} article(s)</p>
         </div>
-        <a href="{{ route('articles.create') }}" class="btn-primary btn-lg shadow-lg">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-            </svg>
-            Ajouter un Article
-        </a>
+        <div class="flex items-center gap-3">
+            <!-- Bouton Supprimer sélection (caché par défaut) -->
+            <form id="deleteSelectedForm" action="{{ route('articles.destroyMultiple') }}" method="POST" style="display:none;" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer les articles sélectionnés ? Cette action est irréversible.');">
+                @csrf
+                @method('POST')
+                <input type="hidden" id="selectedIds" name="ids" value="">
+                <button type="submit" class="btn-danger inline-flex items-center gap-2" id="deleteBtn">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                    <span id="deleteCount">Supprimer</span>
+                </button>
+            </form>
+            <div class="flex gap-2">
+                <a href="{{ route('articles.export.excel') }}" class="btn-primary inline-flex items-center gap-2" title="Exporter en Excel">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    Excel
+                </a>
+                <a href="{{ route('articles.export.csv') }}" class="btn-secondary inline-flex items-center gap-2" title="Exporter en CSV">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    CSV
+                </a>
+                <a href="{{ route('articles.import.show') }}" class="btn-secondary inline-flex items-center gap-2" title="Importer des données">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m0-16l6 6m-6-6l-6 6m6 6l6-6m-6 6l-6-6"/>
+                    </svg>
+                    Importer
+                </a>
+            </div>
+            <a href="{{ route('articles.create') }}" class="btn-primary btn-lg shadow-lg">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                Ajouter un Article
+            </a>
+        </div>
     </div>
 
     <!-- SEARCH BAR -->
@@ -65,6 +99,9 @@
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50">
+                        <th class="text-center py-4 px-6 font-bold text-slate-900 w-12">
+                            <input type="checkbox" id="selectAll" class="w-4 h-4 rounded cursor-pointer" title="Sélectionner tous">
+                        </th>
                         <th class="text-left py-4 px-6 font-bold text-slate-900">Code & Désignation</th>
                         <th class="text-center py-4 px-6 font-bold text-slate-900">Catégorie</th>
                         <th class="text-right py-4 px-6 font-bold text-slate-900">Stock</th>
@@ -76,7 +113,10 @@
                 </thead>
                 <tbody class="divide-y divide-slate-200">
                     @forelse($articles as $article)
-                    <tr class="hover:bg-slate-50 transition-colors group">
+                    <tr class="hover:bg-slate-50 transition-colors group article-row" data-article-id="{{ $article->id }}">
+                        <td class="py-4 px-6 text-center">
+                            <input type="checkbox" class="article-checkbox w-4 h-4 rounded cursor-pointer" data-article-id="{{ $article->id }}">
+                        </td>
                         <td class="py-4 px-6">
                             <div class="flex items-center gap-3">
                                 <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-100 to-orange-50 text-orange-600 flex items-center justify-center flex-shrink-0 border border-orange-200">
@@ -147,7 +187,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="py-16 text-center">
+                        <td colspan="8" class="py-16 text-center">
                             <div class="flex flex-col items-center justify-center space-y-4">
                                 <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center">
                                     <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -173,4 +213,56 @@
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selectAllCheckbox = document.getElementById('selectAll');
+        const checkboxes = document.querySelectorAll('.article-checkbox');
+        const deleteForm = document.getElementById('deleteSelectedForm');
+        const deleteBtn = document.getElementById('deleteBtn');
+        const deleteCount = document.getElementById('deleteCount');
+        const selectedIds = document.getElementById('selectedIds');
+
+        // Sélectionner tous les articles
+        selectAllCheckbox.addEventListener('change', function() {
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = this.checked;
+            });
+            updateDeleteButton();
+        });
+
+        // Chaque checkbox change
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                updateSelectAllCheckbox();
+                updateDeleteButton();
+            });
+        });
+
+        function updateSelectAllCheckbox() {
+            const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+            const someChecked = Array.from(checkboxes).some(cb => cb.checked);
+            selectAllCheckbox.checked = allChecked;
+            selectAllCheckbox.indeterminate = someChecked && !allChecked;
+        }
+
+        function updateDeleteButton() {
+            const selectedCount = Array.from(checkboxes).filter(cb => cb.checked).length;
+            
+            if (selectedCount > 0) {
+                deleteForm.style.display = 'inline';
+                deleteCount.textContent = `Supprimer (${selectedCount})`;
+                
+                // Récupère les IDs des articles sélectionnés
+                const ids = Array.from(checkboxes)
+                    .filter(cb => cb.checked)
+                    .map(cb => cb.dataset.articleId)
+                    .join(',');
+                selectedIds.value = ids;
+            } else {
+                deleteForm.style.display = 'none';
+            }
+        }
+    });
+</script>
 @endsection
