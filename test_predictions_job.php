@@ -3,8 +3,7 @@
 
 $start = microtime(true);
 
-require_once __DIR__ . '/bootstrap/app.php';
-
+require __DIR__ . '/vendor/autoload.php';
 $app = require_once __DIR__ . '/bootstrap/app.php';
 $kernel = $app->make(\Illuminate\Contracts\Http\Kernel::class);
 $kernel->bootstrap();
@@ -16,11 +15,7 @@ use App\Models\Prediction;
 echo "=== TEST GÉNÉRATION DE PRÉDICTIONS ===\n\n";
 
 // Récupère les articles avec 5+ mouvements
-$articlesCount = Article::whereHas('movements', function ($query) {
-    $query->selectRaw('article_id')
-        ->groupBy('article_id')
-        ->havingRaw('count(*) >= 5');
-})->count();
+$articlesCount = Article::has('movements', '>=', 5)->count();
 
 echo "📊 Articles avec 5+ mouvements: $articlesCount\n";
 

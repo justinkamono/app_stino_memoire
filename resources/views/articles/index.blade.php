@@ -108,6 +108,7 @@
                         <th class="text-right py-4 px-6 font-bold text-slate-900">Prix Unit.</th>
                         <th class="text-center py-4 px-6 font-bold text-slate-900">Délai</th>
                         <th class="text-center py-4 px-6 font-bold text-slate-900">Mouvements</th>
+                        <th class="text-left py-4 px-6 font-bold text-slate-900">Recommandation IA</th>
                         <th class="text-right py-4 px-6 font-bold text-slate-900">Actions</th>
                     </tr>
                 </thead>
@@ -160,6 +161,28 @@
                                 {{ $article->movements_count ?? 0 }}
                             </span>
                         </td>
+                        <td class="py-4 px-6">
+                            @php
+                                $pred = $article->predictions->first();
+                                $stock = $article->stockRecord;
+                                $rupture = $stock
+                                    ? $stock->isRuptureImminente()
+                                    : ($article->current_stock <= ($article->safety_stock ?? 0));
+                            @endphp
+                            @if($rupture)
+                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-100 text-red-800 text-xs font-bold border border-red-200 mb-1">
+                                    Rupture Imminente
+                                </span>
+                            @endif
+                            @if($pred)
+                                <p class="text-xs text-slate-600">Demande: <strong class="text-emerald-700">{{ $pred->predicted_demand }} u</strong></p>
+                                <p class="text-xs text-slate-600 mt-0.5">EOQ: {{ $pred->suggested_eoq }} u</p>
+                            @elseif($stock && $stock->ai_predicted_demand > 0)
+                                <p class="text-xs text-slate-600">Demande IA: <strong class="text-emerald-700">{{ number_format($stock->ai_predicted_demand, 0) }}</strong></p>
+                            @else
+                                <a href="{{ route('articles.show', $article) }}" class="text-xs font-semibold text-orange-600 hover:text-orange-700">Analyser →</a>
+                            @endif
+                        </td>
                         <td class="py-4 px-6 text-right">
                             <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                                 <a href="{{ route('articles.show', $article) }}" class="p-2 rounded-lg hover:bg-blue-50 text-blue-600 hover:text-blue-700 transition-all duration-300" title="Voir">
@@ -187,7 +210,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="8" class="py-16 text-center">
+                        <td colspan="9" class="py-16 text-center">
                             <div class="flex flex-col items-center justify-center space-y-4">
                                 <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center">
                                     <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

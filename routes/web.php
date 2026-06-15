@@ -7,12 +7,19 @@ use App\Http\Controllers\MovementController;
 use App\Http\Controllers\PredictionController;
 use App\Http\Controllers\SimulationController;
 use App\Http\Controllers\AITestController;
+use App\Http\Controllers\AlerteRuptureController;
+use App\Http\Controllers\CommandeFournisseurController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FournisseurController;
+use App\Http\Controllers\ModelePredictifController;
+use App\Http\Controllers\StatisticsController;
+use App\Http\Controllers\StockController;
+use App\Http\Controllers\ImportController;
 use Illuminate\Support\Facades\Route;
 
 // Redirection de la racine vers le tableau de bord ou la connexion
 Route::get('/', function () {
-    return auth()->check() ? redirect()->route('dashboard') : view('welcome');
+    return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
 });
 
 // Routes protégées par l'authentification
@@ -20,6 +27,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     
     // Dashboard principal
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/export-stocks', [DashboardController::class, 'exportStocksPredictions'])->name('dashboard.export_stocks');
 
     /**
      * GESTION DES ARTICLES ET IA
@@ -42,15 +50,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/articles/import', [ArticleController::class, 'importRetail'])->name('articles.import.store');
     Route::post('/articles/import-sample', [ArticleController::class, 'importSample'])->name('articles.import.sample');
 
+
+
+
     /**
      * INVENTAIRE & MOUVEMENTS
      */
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::get('/inventory/{article}', [InventoryController::class, 'show'])->name('inventory.show');
 
+    Route::get('/stocks', [StockController::class, 'index'])->name('stocks.index');
+    Route::post('/stocks/clear', [StockController::class, 'clear'])->name('stocks.clear');
+    Route::get('/stocks/{stock}', [StockController::class, 'show'])->name('stocks.show');
+    Route::post('/stocks/{stock}/predict', [StockController::class, 'predict'])->name('stocks.predict');
+
     // Mouvements de stock
     Route::resource('movements', MovementController::class);
     Route::get('/movements/export/jde', [MovementController::class, 'exportJde'])->name('movements.jde.export');
+
+    // Statistiques
+    Route::get('/statistics', [StatisticsController::class, 'index'])->name('statistics.index');
 
     /**
      * ANALYSES, TESTS ET SIMULATIONS
@@ -68,6 +87,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Simulations
     Route::get('/simulations', [SimulationController::class, 'index'])->name('simulations.index');
     Route::post('/simulations/run', [SimulationController::class, 'simulate'])->name('simulations.simulate');
+
+    // Nouveaux modules métier
+    Route::resource('fournisseurs', FournisseurController::class)->only(['index', 'show']);
+    Route::resource('commande-fournisseurs', CommandeFournisseurController::class)->only(['index', 'show']);
+    Route::resource('alertes', AlerteRuptureController::class)->only(['index', 'show']);
+    Route::resource('modeles-predictifs', ModelePredictifController::class)->only(['index', 'show']);
+
+
+    //Import vers python
+    Route::get('/imports', [App\Http\Controllers\ImportController::class, 'index'])->name('imports.index');
+    Route::get('/imports/template', [App\Http\Controllers\ImportController::class, 'downloadTemplate'])->name('imports.template');
+    Route::post('/imports/process', [App\Http\Controllers\ImportController::class, 'store'])->name('imports.process');
+    Route::get('/imports/{id}/progress', [App\Http\Controllers\ImportController::class, 'progress'])->name('imports.progress');
+    Route::post('/imports/{id}/cancel', [App\Http\Controllers\ImportController::class, 'cancel'])->name('imports.cancel');
+
+    /**
+     * GESTION DES UTILISATEURS (ADMIN)
+     */
+    Route::middleware('admin')->group(function () {
+        Route::resource('users', App\Http\Controllers\UserController::class)->except(['show']);
+        Route::post('users/{user}/revoke', [App\Http\Controllers\UserController::class, 'revoke'])->name('users.revoke');
+    });
 
     /**
      * PROFIL UTILISATEUR

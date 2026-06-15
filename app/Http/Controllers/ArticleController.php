@@ -19,10 +19,10 @@ class ArticleController extends Controller
      */
     public function index(Request $request)
     {
-        // Récupère tous les articles avec la prédiction la plus récente
-        $query = Article::with(['predictions' => function($query) {
-            $query->latest()->limit(1);
-        }]);
+        $query = Article::withCount('movements')
+            ->with(['predictions' => function ($query) {
+                $query->latest()->limit(1);
+            }, 'stockRecord']);
 
         // Ajouter le filtre de recherche
         if ($request->filled('search')) {
@@ -78,16 +78,31 @@ class ArticleController extends Controller
     /**
      * Affiche les détails d'un article, son historique et sa prédiction IA.
      */
-    public function show(Article $article)
+    public function show(Article $article, PythonIAService $iaService)
     {
         $movements = $article->movements()
             ->orderBy('transaction_date', 'desc')
             ->take(30)
             ->get();
-        
+
         $latestPrediction = $article->predictions()->latest()->first();
-        
-        return view('articles.show', compact('article', 'movements', 'latestPrediction'));
+        $stockRecord = $article->stockRecord;
+
+        $aiResult = session('aiResult');
+        if (! $aiResult) {
+            $aiResult = $iaService->predictByArticleCode($article->item_code);
+        }
+
+        $iaOnline = ($iaService->checkServiceStatus()['status'] ?? 'offline') === 'online';
+
+        return view('articles.show', compact(
+            'article',
+            'movements',
+            'latestPrediction',
+            'stockRecord',
+            'aiResult',
+            'iaOnline'
+        ));
     }
 
     /**
@@ -146,17 +161,15 @@ class ArticleController extends Controller
      */
     public function predict(Article $article, PythonIAService $iaService)
     {
-        if ($article->movements()->count() < 5) {
-            return back()->with('error', 'Impossible de lancer l’analyse : cet article doit avoir au moins 5 mouvements.');
+        $result = $iaService->predictStock($article->item_code);
+
+        if ($result['error'] ?? false) {
+            return back()->with('error', 'Erreur IA : ' . ($result['message'] ?? 'Échec de l\'analyse.'));
         }
 
-        $result = $iaService->predictStock($article->id);
-
-        if (isset($result['error']) && $result['error']) {
-            return back()->with('error', 'Erreur IA : ' . $result['message']);
-        }
-
-        return back()->with('success', 'Analyse IA terminée pour ' . $article->designation);
+        return back()
+            ->with('success', 'Analyse Optimine 243 terminée pour ' . $article->item_code)
+            ->with('aiResult', $result);
     }
 
     /**

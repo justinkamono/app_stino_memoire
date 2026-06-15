@@ -1,0 +1,117 @@
+services:
+  # ---------------------------------------------
+  # 1. APPLICATION LARAVEL
+  # ---------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: app_stino_memoire:latest
+    container_name: laravel_app
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+      - APP_URL=http://13.140.172.144:8000
+      - DB_CONNECTION=pgsql
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_DATABASE=laravel_db
+      - DB_USERNAME=laravel_user
+      - DB_PASSWORD=secret_password
+      - PYTHON_API_URL=http://flask_ai:5000
+    depends_on:
+      - db
+      - flask_ai
+    networks:
+      - laravel_network
+
+  # ---------------------------------------------
+  # 1.5 WORKER POUR LES FILES D'ATTENTE (QUEUES)
+  # ---------------------------------------------
+  queue_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: app_stino_memoire:latest
+    container_name: laravel_queue_worker
+    restart: unless-stopped
+    command: php artisan queue:work --timeout=7200 --memory=512 --tries=1
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+      - DB_CONNECTION=pgsql
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_DATABASE=laravel_db
+      - DB_USERNAME=laravel_user
+      - DB_PASSWORD=secret_password
+      - PYTHON_API_URL=http://flask_ai:5000
+    depends_on:
+      - db
+    networks:
+      - laravel_network
+
+  # ---------------------------------------------
+  # 2. API PYTHON (IA ET PRÉDICTIONS)
+  # ---------------------------------------------
+  flask_ai:
+    build:
+      context: ../kamoa-copper-optimization
+      dockerfile: Dockerfile
+    image: python_kamoa_ai:latest
+    container_name: flask_ai
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      # Connexion PostgreSQL (psycopg2)
+      - DATABASE_URL=postgresql+psycopg2://laravel_user:secret_password@db:5432/laravel_db
+    depends_on:
+      - db
+    networks:
+      - laravel_network
+
+  # ---------------------------------------------
+  # 3. BASE DE DONNÉES POSTGRESQL
+  # ---------------------------------------------
+  db:
+    image: postgres:15
+    container_name: laravel_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: laravel_db
+      POSTGRES_USER: laravel_user
+      POSTGRES_PASSWORD: secret_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - laravel_network
+
+  # ---------------------------------------------
+  # 4. PGADMIN (Optionnel, au lieu de phpmyadmin)
+  # ---------------------------------------------
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: laravel_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@kamoa.com
+      PGADMIN_DEFAULT_PASSWORD: secret_password
+    ports:
+      - "8080:80"
+    depends_on:
+      - db
+    networks:
+      - laravel_network
+
+networks:
+  laravel_network:
+    driver: bridge
+
+volumes:
+  db_data:

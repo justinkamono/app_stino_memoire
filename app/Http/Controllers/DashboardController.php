@@ -25,44 +25,118 @@ class DashboardController extends Controller
     {
         $pythonServiceStatus = $this->pythonIAService->checkServiceStatus();
 
-        // Statistiques générales
-        $totalArticles = Article::count();
-        $activeArticles = Article::where('current_stock', '>', 0)->count();
-        //$totalStockValue = Article::sum(\DB::raw('unit_price * current_stock'));
-        $totalStockValue = Article::sum(DB::raw('unit_price * current_stock'));
-        $criticalArticles = Article::where('is_critical', true)->count();
-        $lowStockArticles = Article::where('current_stock', '<=', 10)->count();
+        // Statistiques générales sur le Catalogue JDE (table stocks)
+        $totalArticles = \App\Models\Stock::count();
+        $activeArticles = \App\Models\Stock::where('stock_on_hand', '>', 0)->count();
+        $totalStockValue = \App\Models\Stock::sum('inventory_value');
+        $criticalArticles = \App\Models\Stock::whereColumn('stock_on_hand', '<=', 'calculated_reorder_point')->count();
+        $lowStockArticles = \App\Models\Stock::where('stock_on_hand', '<=', 10)->count();
+        $rupturesCount = \App\Models\Stock::where('stock_on_hand', 0)->count();
+
+        // ══════════════════════════════════════════════════════════
+        // DONNÉES POUR LE RAPPORT EXÉCUTIF IA
+        // ══════════════════════════════════════════════════════════
+        $totalAnalyzed = \App\Models\Stock::count();
+        
+        $urgentRuptures = \App\Models\Stock::where('stock_on_hand', '<=', 0)
+                                           ->where(function ($query) {
+                                               $query->where('ai_predicted_demand', '>', 0)
+                                                     ->orWhere('calculated_reorder_point', '>', 0)
+                                                     ->orWhere('avg_monthly_consumption', '>', 0);
+                                           })
+                                           ->count();
+
+        // Inactifs: stock <= 0 et aucune demande/ROP
+        $inactiveCount = \App\Models\Stock::where('stock_on_hand', '<=', 0)->count() - $urgentRuptures;
+
+        $underRop = \App\Models\Stock::where('stock_on_hand', '>', 0)
+                                     ->whereColumn('stock_on_hand', '<=', 'calculated_reorder_point')
+                                     ->count();
+
+        $deadStockCount = \App\Models\Stock::where('stock_on_hand', '>', 0)
+                                           ->whereColumn('stock_on_hand', '>', 'calculated_reorder_point')
+                                           ->where(function($query) {
+                                               $query->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                           })
+                                           ->where(function($query) {
+                                               $query->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                           })
+                                           ->count();
+                                           
+        // Sains: stock > 0, au-dessus du ROP, et avec une certaine demande/consommation
+        $activeHealthy = max(0, \App\Models\Stock::where('stock_on_hand', '>', 0)->count() - $underRop - $deadStockCount);
+                                           
+        $totalEOQToOrder = \App\Models\Stock::whereColumn('stock_on_hand', '<=', 'calculated_reorder_point')
+                                            ->sum('calculated_eoq');
+                                           
+        $topUrgentArticles = \App\Models\Stock::where('stock_on_hand', '<=', 0)
+                                           ->where(function ($query) {
+                                               $query->where('ai_predicted_demand', '>', 0)
+                                                     ->orWhere('calculated_reorder_point', '>', 0)
+                                                     ->orWhere('avg_monthly_consumption', '>', 0);
+                                           })
+                                           ->orderByDesc('calculated_reorder_point')
+                                           ->limit(5)
+                                           ->get();
+
+        $topUnderRop = \App\Models\Stock::where('stock_on_hand', '>', 0)
+                                        ->whereColumn('stock_on_hand', '<=', 'calculated_reorder_point')
+                                        ->orderBy('stock_on_hand', 'asc')
+                                        ->limit(5)
+                                        ->get();
+
+        $topInactive = \App\Models\Stock::where('stock_on_hand', '<=', 0)
+                                        ->where(function ($query) {
+                                            $query->whereNull('ai_predicted_demand')->orWhere('ai_predicted_demand', '<=', 0);
+                                        })
+                                        ->where(function ($query) {
+                                            $query->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                        })
+                                        ->where(function ($query) {
+                                            $query->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                        })
+                                        ->orderBy('article_code', 'asc')
+                                        ->limit(5)
+                                        ->get();
+
+        $topDead = \App\Models\Stock::where('stock_on_hand', '>', 0)
+                                    ->whereColumn('stock_on_hand', '>', 'calculated_reorder_point')
+                                    ->where(function($query) {
+                                        $query->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                    })
+                                    ->where(function($query) {
+                                        $query->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                    })
+                                    ->orderByDesc('stock_on_hand')
+                                    ->limit(5)
+                                    ->get();
+
+        // Derniers imports (historique)
+        $recentImports = \App\Models\ImportHistory::orderBy('created_at', 'desc')->limit(5)->get();
 
         // Mouvements récents (5 derniers)
-        $recentMovements = Movement::with('article')
+        $recentMovements = \App\Models\Movement::with('article')
             ->orderBy('transaction_date', 'desc')
             ->limit(5)
             ->get();
 
+        // Articles en rupture imminente
+        $criticalAlerts = \App\Models\Stock::whereColumn('stock_on_hand', '<=', 'calculated_reorder_point')
+            ->orderBy('stock_on_hand', 'asc')
+            ->limit(5)
+            ->get();
+
         // Prédictions actives
-        $activePredictions = Prediction::where('target_period', '>', now())
+        $activePredictions = \App\Models\Prediction::where('target_period', '>', now())
             ->orderBy('target_period', 'asc')
             ->limit(3)
             ->get();
 
-        // Articles en rupture ou en dessous du seuil de sécurité
-        $criticalAlerts = Article::whereColumn('current_stock', '<=', 'safety_stock')
-            ->orderBy('current_stock', 'asc')
-            ->limit(3)
-            ->get();
-
-        // Calcul de la précision IA (moyenne des scores de confiance des prédictions récentes)
-        $aiAccuracy = Prediction::where('prediction_date', '>=', now()->subDays(30))
-            ->avg('confidence_score') ?? 0;
-        $aiAccuracyPercentage = round($aiAccuracy, 1);
-
         // Dernière prédiction
-        $latestPrediction = Prediction::with('article')
-            ->orderBy('prediction_date', 'desc')
-            ->first();
+        $latestPrediction = \App\Models\Prediction::orderBy('prediction_date', 'desc')->first();
 
         // Données pour le graphique de tendance (derniers mouvements sur 30 jours)
-        $chartData = Movement::selectRaw('DATE(transaction_date) as date, SUM(quantity) as total_quantity')
+        $chartData = \App\Models\Movement::selectRaw('DATE(transaction_date) as date, SUM(quantity) as total_quantity')
             ->where('transaction_date', '>=', now()->subDays(30))
             ->groupBy('date')
             ->orderBy('date', 'asc')
@@ -70,19 +144,63 @@ class DashboardController extends Controller
             ->pluck('total_quantity', 'date')
             ->toArray();
 
+        // Calcul de la précision IA
+        $aiAccuracyPercentage = floatval(config('services.python_ia.model_accuracy', 91.17));
+
+        // ══════════════════════════════════════════════════════════
+        // DONNÉES POUR LE DASHBOARD PREMIUM (MASTERPIECE)
+        // ══════════════════════════════════════════════════════════
+        // Estimation de l'économie (15% de la valeur d'inventaire totale pour la démo)
+        $potentialSavings = $totalStockValue * 0.15;
+
+        // Mock data pour le graphique "Projection de Santé du Stock" (Sur 6 mois par exemple)
+        $masterpieceChartData = [
+            'labels' => ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'],
+            'historical' => [120, 150, 110, 180, 140, 160, null, null, null, null, null, null],
+            'predicted' => [null, null, null, null, null, 160, 175, 130, 190, 165, 185, 150],
+            'rop' => array_fill(0, 12, 100), // Ligne pointillée à 100
+            'safety_stock' => array_fill(0, 12, 50), // Zone grisée à 50
+        ];
         return view('dashboard', [
             'pythonServiceStatus' => $pythonServiceStatus,
             'totalArticles' => $totalArticles,
             'activeArticles' => $activeArticles,
-            'totalStockValue' => $totalStockValue,
             'criticalArticles' => $criticalArticles,
-            'lowStockArticles' => $lowStockArticles,
+            'rupturesCount' => $rupturesCount,
+            'totalStockValue' => $totalStockValue,
+            'potentialSavings' => $potentialSavings,
+            'masterpieceChartData' => $masterpieceChartData,
+            
+            // Pour le rapport exécutif
+            'totalAnalyzed' => $totalAnalyzed,
+            'inactiveCount' => $inactiveCount,
+            'urgentRuptures' => $urgentRuptures,
+            'underRop' => $underRop,
+            'activeHealthy' => $activeHealthy,
+            'totalEOQToOrder' => $totalEOQToOrder,
+            'deadStockCount' => $deadStockCount,
+            
+            // Top lists
+            'topUrgentArticles' => $topUrgentArticles,
+            'topUnderRop' => $topUnderRop,
+            'topInactive' => $topInactive,
+            'topDead' => $topDead,
+
+            'recentImports' => $recentImports,
             'recentMovements' => $recentMovements,
-            'activePredictions' => $activePredictions,
             'criticalAlerts' => $criticalAlerts,
             'aiAccuracyPercentage' => $aiAccuracyPercentage,
+            'activePredictions' => $activePredictions,
             'latestPrediction' => $latestPrediction,
             'chartData' => $chartData,
         ]);
+    }
+
+    /**
+     * Exporte les prédictions des stocks en Excel
+     */
+    public function exportStocksPredictions()
+    {
+        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\StocksPredictionsExport, 'rapport_stocks_predictions_' . date('Y-m-d_H-i-s') . '.xlsx');
     }
 }

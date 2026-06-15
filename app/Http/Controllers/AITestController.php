@@ -2,52 +2,59 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use App\Services\PythonIAService;
 
 class AITestController extends Controller
 {
+    public function __construct(
+        protected PythonIAService $pythonIA
+    ) {}
+
     public function checkConnection()
     {
-        $url = 'http://127.0.0.1:5000/health';  // Test avec /health (pas besoin de DB)
+        $status = $this->pythonIA->checkServiceStatus();
 
-        try {
-            $response = Http::timeout(2)->get($url);
+        return response()->json([
+            'status' => $status['status'] === 'online' ? 'success' : 'error',
+            'message' => $status['message'],
+            'payload' => $status,
+        ], $status['status'] === 'online' ? 200 : 503);
+    }
 
-            if ($response->successful()) {
-                $data = $response->json();
+    public function getPrediction(string $article_code)
+    {
+        $result = $this->pythonIA->predictByArticleCode($article_code);
 
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'Connection OK, IA engine responded in < 2s',
-                    'payload' => $data,
-                ], 200);
-            }
-
+        if ($result['error'] ?? false) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'API responded but not OK',
-                'http_status' => $response->status(),
-                'body' => $response->body(),
-            ], $response->status());
-        } catch (\Illuminate\Http\Client\ConnectionException $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'IA engine unreachable',
-                'details' => $e->getMessage(),
+                'message' => $result['message'],
+                'details' => $result['details'] ?? null,
             ], 503);
-        } catch (\Illuminate\Http\Client\RequestException $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Request failed',
-                'details' => $e->getMessage(),
-            ], 500);
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Unexpected error',
-                'details' => $e->getMessage(),
-            ], 500);
         }
+
+        return response()->json([
+            'status' => 'success',
+            'model_accuracy' => $result['model_accuracy'],
+            'prediction' => [
+                'data' => [
+                    'article_code' => $result['article_code'],
+                    'designation' => $result['designation'],
+                    'ai_predicted_demand' => $result['ai_predicted_demand'],
+                    'logistics_metrics' => [
+                        'current_stock' => $result['current_stock'],
+                        'reorder_point' => $result['reorder_point'],
+                        'suggested_order_qty' => $result['suggested_order_qty'],
+                    ],
+                    'decision_support' => [
+                        'recommendation' => $result['recommendation'],
+                        'urgency' => $result['urgency'],
+                    ],
+                    'model_info' => $result['model_info'] ?? [],
+                ],
+            ],
+            'request_id' => $result['request_id'] ?? null,
+            'timestamp' => $result['timestamp'] ?? now()->toIso8601String(),
+        ]);
     }
 }

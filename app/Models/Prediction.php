@@ -6,6 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class Prediction extends Model
 {
+    protected static function booted()
+    {
+        static::addGlobalScope('warehouse_manager', function (\Illuminate\Database\Eloquent\Builder $builder) {
+            if (auth()->check() && auth()->user()->role === 'manager' && auth()->user()->warehouse) {
+                $builder->whereHas('article.stockRecord', function ($q) {
+                    $q->where('warehouse', auth()->user()->warehouse);
+                });
+            }
+        });
+    }
+
     protected $fillable = [
         'article_id',
         'prediction_date',

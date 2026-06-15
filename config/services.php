@@ -6,12 +6,6 @@ return [
     |--------------------------------------------------------------------------
     | Third Party Services
     |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
     */
 
     'postmark' => [
@@ -33,6 +27,17 @@ return [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Moteur IA Python (Optimine 243 — Kamoa Copper)
+    |--------------------------------------------------------------------------
+    */
+    'python_ia' => [
+        'url' => env('PYTHON_IA_SERVICE_URL', 'http://127.0.0.1:5000'),
+        'timeout' => (int) env('PYTHON_IA_TIMEOUT', 30),
+        'model_accuracy' => env('PYTHON_IA_MODEL_ACCURACY', '91.17%'),
     ],
 
 ];

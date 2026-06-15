@@ -15,8 +15,20 @@ class PredictionController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Prediction::with('article')
+        if (auth()->check() && auth()->user()->isAdmin() && !$request->has('warehouse')) {
+            $warehouses = \App\Models\Stock::whereNotNull('warehouse')->distinct()->pluck('warehouse');
+            return view('predictions.warehouses', compact('warehouses'));
+        }
+
+        $query = Prediction::with(['article', 'article.stockRecord'])
             ->orderBy('prediction_date', 'desc');
+
+        if (auth()->check() && auth()->user()->isAdmin() && $request->has('warehouse')) {
+            $warehouse = $request->input('warehouse');
+            $query->whereHas('article.stockRecord', function ($q) use ($warehouse) {
+                $q->where('warehouse', $warehouse);
+            });
+        }
 
         // Ajouter le filtre de recherche
         if ($request->filled('search')) {

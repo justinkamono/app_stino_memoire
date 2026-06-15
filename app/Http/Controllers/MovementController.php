@@ -243,4 +243,61 @@ class MovementController extends Controller
             'notes' => $notes,
         ]);
     }
+
+    /**
+     * Get chart data for the last 60 days of movements
+     */
+    public function getChartData()
+    {
+        $sixtyDaysAgo = now()->subDays(60)->startOfDay();
+        $today = now()->endOfDay();
+
+        // Group movements by date and type
+        $movements = Movement::whereBetween('transaction_date', [$sixtyDaysAgo, $today])
+            ->selectRaw('DATE(transaction_date) as date, movement_type, SUM(quantity) as total_quantity')
+            ->groupBy('date', 'movement_type')
+            ->orderBy('date')
+            ->get();
+
+        // Prepare labels (dates) and datasets
+        $dates = [];
+        $entrees = [];
+        $sorties = [];
+
+        $currentDate = $sixtyDaysAgo;
+        while ($currentDate <= $today) {
+            $dateStr = $currentDate->format('Y-m-d');
+            $dates[] = $currentDate->format('d/m');
+
+            $entree = $movements->where('date', $dateStr)->where('movement_type', 'entree')->first();
+            $sortie = $movements->where('date', $dateStr)->where('movement_type', 'sortie')->first();
+
+            $entrees[] = $entree ? (int)$entree->total_quantity : 0;
+            $sorties[] = $sortie ? (int)$sortie->total_quantity : 0;
+
+            $currentDate->addDay();
+        }
+
+        return response()->json([
+            'labels' => $dates,
+            'datasets' => [
+                [
+                    'label' => 'Entrées (stock +)',
+                    'data' => $entrees,
+                    'borderColor' => '#10b981',
+                    'backgroundColor' => 'rgba(16, 185, 129, 0.1)',
+                    'tension' => 0.3,
+                    'fill' => true,
+                ],
+                [
+                    'label' => 'Sorties (stock -)',
+                    'data' => $sorties,
+                    'borderColor' => '#ef4444',
+                    'backgroundColor' => 'rgba(239, 68, 68, 0.1)',
+                    'tension' => 0.3,
+                    'fill' => true,
+                ],
+            ],
+        ]);
+    }
 }

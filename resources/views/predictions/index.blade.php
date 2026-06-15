@@ -8,10 +8,23 @@
     <!-- HEADER ACTION -->
     <div class="flex items-center justify-between">
         <div>
-            <h1 class="text-3xl font-bold text-slate-900">Prédictions IA</h1>
+            <h1 class="text-3xl font-bold text-slate-900">
+                Prédictions IA 
+                @if(request()->has('warehouse'))
+                    - Magasin: <span class="text-violet-600">{{ request('warehouse') }}</span>
+                @endif
+            </h1>
             <p class="text-slate-600 mt-2">{{ $predictions->count() }} prédiction(s) disponible(s)</p>
         </div>
         <div class="flex items-center gap-3">
+            @if(auth()->check() && auth()->user()->isAdmin() && request()->has('warehouse'))
+            <a href="{{ route('predictions.index') }}" class="btn-secondary inline-flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                </svg>
+                Retour aux Magasins
+            </a>
+            @endif
             <div class="flex gap-2">
                 <a href="{{ route('predictions.export.excel') }}" class="btn-primary inline-flex items-center gap-2" title="Exporter en Excel">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -67,92 +80,124 @@
         </form>
     </div>
 
-    <!-- PREDICTIONS GRID -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        @forelse($predictions as $prediction)
-        <div class="card overflow-hidden group hover:shadow-xl hover:scale-105 transition-all duration-300">
-            <!-- Header -->
-            <div class="bg-gradient-to-r from-violet-500 to-violet-600 px-6 py-4">
-                <div class="flex items-start justify-between">
-                    <div>
-                        <h3 class="text-lg font-bold text-white">{{ $prediction->article->item_code }}</h3>
-                        <p class="text-sm text-violet-100 mt-1 truncate">{{ $prediction->article->designation }}</p>
-                    </div>
-                    <a href="{{ route('articles.show', $prediction->article) }}" class="p-2 rounded-lg hover:bg-white/20 text-white transition-all duration-300" title="Voir l'article">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4m-4-6l6 6m0 0l-6 6m6-6H3"/>
-                        </svg>
-                    </a>
-                </div>
-            </div>
+    <!-- PREDICTIONS TABLE -->
+    <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-left" style="background: linear-gradient(to right, #f8fafc, #f1f5f9)">
+                        <th class="py-3.5 px-6 text-xs font-bold text-slate-500 uppercase tracking-wider">Article</th>
+                        <th class="py-3.5 px-6 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Confiance IA</th>
+                        <th class="py-3.5 px-6 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Demande Prédite</th>
+                        <th class="py-3.5 px-6 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Recommandation (EOQ · ROP)</th>
+                        <th class="py-3.5 px-6 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Détails Période</th>
+                        <th class="py-3.5 px-6 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    @forelse($predictions as $prediction)
+                    <tr class="group hover:bg-slate-50/50 transition-colors duration-150">
+                        {{-- Article --}}
+                        <td class="py-4 px-6">
+                            <div class="flex items-center gap-3">
+                                <div class="w-1 h-10 rounded-full flex-shrink-0 bg-violet-500"></div>
+                                <div class="min-w-0">
+                                    <p class="font-bold text-slate-900 text-sm">{{ $prediction->article->item_code }}</p>
+                                    <p class="text-xs text-slate-500 mt-0.5 max-w-xs truncate">{{ $prediction->article->designation }}</p>
+                                    @if(auth()->check() && auth()->user()->isAdmin() && $prediction->article->stockRecord && $prediction->article->stockRecord->warehouse)
+                                        <span class="inline-block mt-1 px-1.5 py-0.5 bg-slate-100 text-slate-600 text-[10px] font-bold rounded">Magasin: {{ $prediction->article->stockRecord->warehouse }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                        </td>
 
-            <!-- Content -->
-            <div class="p-6 space-y-4">
-                <!-- Confidence Score -->
-                <div class="p-4 rounded-lg bg-gradient-to-br from-violet-50 to-violet-100 border border-violet-200">
-                    <div class="flex items-center justify-between mb-3">
-                        <p class="text-xs font-bold text-slate-900 uppercase tracking-widest">Confiance IA</p>
-                        <p class="text-2xl font-bold text-violet-600">{{ round($prediction->confidence_score, 1) }}%</p>
-                    </div>
-                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                        <div 
-                            class="h-full bg-gradient-to-r from-violet-400 to-violet-600 transition-all duration-500"
-                            style="width: {{ min(100, $prediction->confidence_score) }}%"
-                        ></div>
-                    </div>
-                </div>
+                        {{-- Confiance IA --}}
+                        <td class="py-4 px-6 text-center">
+                            <div class="flex flex-col justify-center items-center gap-1.5 w-full max-w-[120px] mx-auto">
+                                <span class="font-bold text-violet-600">{{ round($prediction->confidence_score, 1) }}%</span>
+                                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r from-violet-400 to-violet-600 transition-all duration-500"
+                                         style="width: {{ min(100, $prediction->confidence_score) }}%"></div>
+                                </div>
+                            </div>
+                        </td>
 
-                <!-- Predicted Demand -->
-                <div class="p-4 rounded-lg bg-gradient-to-br from-orange-50 to-orange-100 border border-orange-200">
-                    <p class="text-xs font-bold text-slate-900 uppercase tracking-widest">Demande Prédite</p>
-                    <p class="text-2xl font-bold text-orange-600 mt-2">{{ (int) $prediction->predicted_demand }}</p>
-                    <p class="text-xs text-slate-600 mt-1">unités</p>
-                </div>
+                        {{-- Demande Prédite --}}
+                        <td class="py-4 px-6 text-right">
+                            <div class="flex flex-col items-end gap-1">
+                                <span class="font-bold text-orange-600 text-base">{{ (int) $prediction->predicted_demand }}</span>
+                                <span class="text-[10px] uppercase font-bold text-slate-400">unités</span>
+                            </div>
+                        </td>
 
-                <!-- Reorder Point -->
-                <div class="p-4 rounded-lg bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200">
-                    <p class="text-xs font-bold text-slate-900 uppercase tracking-widest">Point de Commande</p>
-                    <p class="text-2xl font-bold text-blue-600 mt-2">{{ (int) $prediction->suggested_reorder_point }}</p>
-                    <p class="text-xs text-slate-600 mt-1">unités minimum</p>
-                </div>
+                        {{-- EOQ · ROP --}}
+                        <td class="py-4 px-6 text-center">
+                            <div class="flex flex-col items-center gap-1.5">
+                                <div class="flex flex-wrap justify-center gap-1.5">
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-100 text-xs font-semibold text-emerald-700" title="Quantité Optimale de Commande">
+                                        <span class="text-emerald-500">EOQ</span>
+                                        {{ (int) $prediction->suggested_eoq }}
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 border border-blue-100 text-xs font-semibold text-blue-700" title="Point de Commande Minimal">
+                                        <span class="text-blue-500">ROP</span>
+                                        {{ (int) $prediction->suggested_reorder_point }}
+                                    </span>
+                                </div>
+                            </div>
+                        </td>
 
-                <!-- EOQ -->
-                <div class="p-4 rounded-lg bg-gradient-to-br from-emerald-50 to-emerald-100 border border-emerald-200">
-                    <p class="text-xs font-bold text-slate-900 uppercase tracking-widest">Quantité Optimale</p>
-                    <p class="text-2xl font-bold text-emerald-600 mt-2">{{ (int) $prediction->suggested_eoq }}</p>
-                    <p class="text-xs text-slate-600 mt-1">par commande</p>
-                </div>
+                        {{-- Détails Période --}}
+                        <td class="py-4 px-6 text-center">
+                            <div class="flex flex-col items-center gap-0.5 text-xs text-slate-600">
+                                <span class="font-medium text-slate-900">{{ $prediction->target_period->format('F Y') }}</span>
+                                <span class="text-[10px] text-slate-400">Généré le {{ $prediction->prediction_date->format('d/m/y H:i') }}</span>
+                            </div>
+                        </td>
 
-                <!-- Meta Information -->
-                <div class="pt-4 border-t border-slate-200 space-y-1 text-xs text-slate-600">
-                    <p><strong>Prédiction:</strong> {{ $prediction->prediction_date->format('d/m/Y à H:i') }}</p>
-                    <p><strong>Période:</strong> {{ $prediction->target_period->format('F Y') }}</p>
-                </div>
-            </div>
+                        {{-- Action --}}
+                        <td class="py-4 px-6 text-right">
+                            <a href="{{ route('articles.show', $prediction->article) }}" 
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-violet-700 hover:border-violet-300 transition-all shadow-sm">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                                Voir
+                            </a>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="6" class="py-20 text-center">
+                            <div class="flex flex-col items-center justify-center space-y-4">
+                                <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center">
+                                    <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5a4 4 0 100-8 4 4 0 000 8z"/>
+                                    </svg>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-slate-900 font-bold text-lg">Aucune prédiction disponible</p>
+                                    <p class="text-slate-600 text-sm mt-1">Allez dans Articles et lancez l'analyse IA pour générer des prédictions.</p>
+                                </div>
+                                <a href="{{ route('articles.index') }}" class="btn-primary mt-4">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                    </svg>
+                                    Voir les Articles
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-        @empty
-        <div class="col-span-full">
-            <div class="card overflow-hidden py-20">
-                <div class="flex flex-col items-center justify-center space-y-4">
-                    <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center">
-                        <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5a4 4 0 100-8 4 4 0 000 8z"/>
-                        </svg>
-                    </div>
-                    <div class="text-center">
-                        <p class="text-slate-900 font-bold text-lg">Aucune prédiction disponible</p>
-                        <p class="text-slate-600 text-sm mt-1">Allez dans Articles et lancez l'analyse IA pour générer des prédictions.</p>
-                    </div>
-                    <a href="{{ route('articles.index') }}" class="btn-primary mt-4">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                        </svg>
-                        Voir les Articles
-                    </a>
-                </div>
-            </div>
+        
+        @if(method_exists($predictions, 'hasPages') && $predictions->hasPages())
+        <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50">
+            {{ $predictions->links() }}
         </div>
-        @endforelse
+        @endif
     </div>
 </div>
 @endsection
