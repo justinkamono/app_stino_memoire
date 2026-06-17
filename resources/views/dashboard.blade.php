@@ -91,6 +91,24 @@
     </div>
 
     <!-- THE MASTERPIECE CHART -->
+    @if(auth()->check() && auth()->user()->role === 'admin' && isset($warehousesStats) && count($warehousesStats) > 0)
+    <div class="mt-8">
+        <h2 class="text-2xl font-bold text-slate-800 mb-1">Répartition Santé par Magasin</h2>
+        <p class="text-sm text-slate-500 mb-6">Vue comparative de l'état des stocks pour chaque entrepôt.</p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            @foreach($warehousesStats as $wName => $stats)
+            <div class="glass-panel p-1 shadow-xl">
+                <div class="bg-white rounded-[1.4rem] p-4">
+                    <h3 class="text-lg font-bold text-slate-800 text-center mb-2">{{ $wName }}</h3>
+                    <p class="text-xs text-center text-slate-500 mb-4">{{ number_format($stats['total'], 0, ',', ' ') }} articles au total</p>
+                    <div id="donutChart_{{ $loop->index }}" class="w-full h-[300px] flex justify-center"></div>
+                </div>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @else
     <div class="glass-panel p-1 shadow-2xl mt-8">
         <div class="bg-white rounded-[1.4rem] p-6">
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
@@ -103,6 +121,7 @@
             <div id="donutChart" class="w-full h-[400px] flex justify-center"></div>
         </div>
     </div>
+    @endif
 
     <!-- TOP 5 URGENCES -->
     <!-- Variables Laravel injectées : $topUrgentArticles -->
@@ -150,9 +169,16 @@
                                 <span class="text-sm font-medium text-slate-600">{{ number_format($article->calculated_reorder_point, 0) }}</span>
                             </td>
                             <td class="px-6 py-4 text-center">
+                                @php
+                                    $missingToRop = max(0, $article->calculated_reorder_point - $article->stock_on_hand);
+                                    $recommendedOrder = max($article->calculated_eoq, $missingToRop);
+                                    if ($recommendedOrder <= 0) {
+                                        $recommendedOrder = $article->avg_monthly_consumption > 0 ? $article->avg_monthly_consumption : 1;
+                                    }
+                                @endphp
                                 <button class="inline-flex justify-center items-center gap-2 w-full px-4 py-2 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-sm font-bold rounded-xl shadow-lg shadow-emerald-500/30 transform hover:-translate-y-0.5 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                                    Commander {{ number_format($article->calculated_eoq, 0) }} unités
+                                    Commander {{ number_format($recommendedOrder, 0, ',', ' ') }} unités
                                 </button>
                             </td>
                         </tr>
@@ -281,105 +307,24 @@
 <!-- SCRIPTS POUR LE GRAPHIQUE CIRCULAIRE -->
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        const options = {
-            series: [
-                {{ $activeHealthy }},
-                {{ $underRop }},
-                {{ $urgentRuptures }},
-                {{ $inactiveCount }},
-                {{ $deadStockCount }}
-            ],
+        
+        const commonOptions = {
             labels: ['Sains', 'Sous ROP', 'Ruptures', 'Inactifs', 'Morts'],
-            legend: {
-                position: 'right',
-                offsetY: 50,
-                fontSize: '14px',
-                fontFamily: 'Inter, sans-serif',
-                formatter: function(seriesName, opts) {
-                    return seriesName + " : " + opts.w.globals.seriesTotals[opts.seriesIndex] + " articles";
-                },
-                markers: {
-                    width: 12,
-                    height: 12,
-                    radius: 12
-                },
-                itemMargin: {
-                    horizontal: 0,
-                    vertical: 8
-                }
-            },
-            colors: [
-                '#10b981', // emerald-500 (Sains)
-                '#f59e0b', // amber-500 (Sous ROP)
-                '#ef4444', // red-500 (Ruptures)
-                '#94a3b8', // slate-400 (Inactifs)
-                '#64748b'  // slate-500 (Morts)
-            ],
-            plotOptions: {
-                pie: {
-                    donut: {
-                        size: '70%',
-                        labels: {
-                            show: true,
-                            name: {
-                                show: true,
-                                fontSize: '14px',
-                                fontFamily: 'Inter, sans-serif',
-                                color: '#64748b'
-                            },
-                            value: {
-                                show: true,
-                                fontSize: '32px',
-                                fontFamily: 'Inter, sans-serif',
-                                fontWeight: 700,
-                                color: '#0f172a',
-                                formatter: function (val) {
-                                    return val + " ref.";
-                                }
-                            },
-                            total: {
-                                show: true,
-                                showAlways: true,
-                                label: 'Articles',
-                                fontSize: '14px',
-                                fontFamily: 'Inter, sans-serif',
-                                color: '#64748b',
-                                formatter: function (w) {
-                                    return w.globals.seriesTotals.reduce((a, b) => {
-                                        return a + b
-                                    }, 0);
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            dataLabels: {
-                enabled: false
-            },
-            stroke: {
-                width: 0
-            },
+            colors: ['#10b981', '#f59e0b', '#ef4444', '#94a3b8', '#64748b'],
+            dataLabels: { enabled: false },
+            stroke: { width: 0 },
             tooltip: {
                 theme: 'light',
-                y: {
-                    formatter: function (val) {
-                        return val + " articles";
-                    }
-                }
+                y: { formatter: function (val) { return val + " articles"; } }
             },
             chart: {
                 type: 'donut',
-                height: 400,
                 fontFamily: 'Inter, sans-serif',
                 animations: {
                     enabled: true,
                     easing: 'easeinout',
                     speed: 800,
-                    dynamicAnimation: {
-                        enabled: true,
-                        speed: 350
-                    }
+                    dynamicAnimation: { enabled: true, speed: 350 }
                 },
                 events: {
                     dataPointSelection: function(event, chartContext, config) {
@@ -393,8 +338,88 @@
             }
         };
 
-        const chart = new ApexCharts(document.querySelector("#donutChart"), options);
-        chart.render();
+        @if(auth()->check() && auth()->user()->role === 'admin' && isset($warehousesStats) && count($warehousesStats) > 0)
+            @foreach($warehousesStats as $wName => $stats)
+            (function() {
+                const options = Object.assign({}, commonOptions, {
+                    series: [
+                        {{ $stats['healthy'] }},
+                        {{ $stats['under_rop'] }},
+                        {{ $stats['urgent'] }},
+                        {{ $stats['inactive'] }},
+                        {{ $stats['dead'] }}
+                    ],
+                    legend: { position: 'bottom', fontSize: '12px' },
+                    chart: { ...commonOptions.chart, height: 300 },
+                    plotOptions: {
+                        pie: {
+                            donut: {
+                                size: '65%',
+                                labels: {
+                                    show: true,
+                                    name: { show: true, fontSize: '12px' },
+                                    value: { show: true, fontSize: '20px', fontWeight: 700 },
+                                    total: {
+                                        show: true, showAlways: true, label: 'Total',
+                                        formatter: function (w) {
+                                            return w.globals.seriesTotals.reduce((a, b) => a + b, 0);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+                const chart = new ApexCharts(document.querySelector("#donutChart_{{ $loop->index }}"), options);
+                chart.render();
+            })();
+            @endforeach
+        @else
+            const options = Object.assign({}, commonOptions, {
+                series: [
+                    {{ $activeHealthy }},
+                    {{ $underRop }},
+                    {{ $urgentRuptures }},
+                    {{ $inactiveCount }},
+                    {{ $deadStockCount }}
+                ],
+                legend: {
+                    position: 'right',
+                    offsetY: 50,
+                    fontSize: '14px',
+                    formatter: function(seriesName, opts) {
+                        return seriesName + " : " + opts.w.globals.seriesTotals[opts.seriesIndex] + " articles";
+                    },
+                    markers: { width: 12, height: 12, radius: 12 },
+                    itemMargin: { horizontal: 0, vertical: 8 }
+                },
+                chart: { ...commonOptions.chart, height: 400 },
+                plotOptions: {
+                    pie: {
+                        donut: {
+                            size: '70%',
+                            labels: {
+                                show: true,
+                                name: { show: true, fontSize: '14px', color: '#64748b' },
+                                value: {
+                                    show: true, fontSize: '32px', fontWeight: 700, color: '#0f172a',
+                                    formatter: function (val) { return val + " ref."; }
+                                },
+                                total: {
+                                    show: true, showAlways: true, label: 'Articles', fontSize: '14px', color: '#64748b',
+                                    formatter: function (w) {
+                                        return w.globals.seriesTotals.reduce((a, b) => a + b, 0);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const chart = new ApexCharts(document.querySelector("#donutChart"), options);
+            chart.render();
+        @endif
     });
 </script>
 @endsection

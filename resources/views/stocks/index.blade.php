@@ -47,21 +47,51 @@
         </div>
 
         {{-- Précision IA --}}
-        <div class="card p-5 group hover:scale-[1.02] transition-transform duration-200">
-            <div class="flex items-start justify-between mb-3">
-                <div class="w-11 h-11 rounded-xl bg-violet-100 flex items-center justify-center group-hover:bg-violet-200 transition-colors">
-                    <svg class="w-5 h-5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5a4 4 0 100-8 4 4 0 000 8z"/>
-                    </svg>
-                </div>
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">IA</span>
-                <div class="mt-4">
-                    <div class="flex justify-between items-center mb-1">
-                        <p class="text-3xl font-bold text-emerald-600 mb-0.5">{{ config('services.python_ia.model_accuracy', '91.17') }}%</p>
+        <div class="card p-5 group hover:scale-[1.02] transition-all duration-300 relative overflow-hidden flex flex-col justify-between">
+            <!-- Arrière-plan décoratif (subtil) -->
+            <div class="absolute -right-6 -top-6 w-24 h-24 bg-gradient-to-br from-violet-100 to-fuchsia-100 rounded-full blur-2xl opacity-60 group-hover:opacity-100 transition-opacity"></div>
+            
+            <div class="relative z-10 flex items-start justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 shadow-md flex items-center justify-center transform group-hover:-rotate-3 transition-transform">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                        </svg>
                     </div>
-                    <p class="text-xs font-semibold text-slate-500 mb-2">Précision Optimine 243</p>
-                    <div class="h-1 rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600" style="width:{{ config('services.python_ia.model_accuracy', '91.17') }}%"></div>
-                </div> </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Modèle IA</h3>
+                        <p class="text-xs text-slate-500 font-medium">Optimine 243</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-100">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Actif</span>
+                </div>
+            </div>
+
+            <div class="relative z-10 mt-auto">
+                <div class="flex items-end justify-between mb-2">
+                    <div>
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Précision globale</p>
+                        <div class="flex items-baseline gap-1">
+                            <span class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-fuchsia-600">
+                                {{ str_replace('%%', '%', config('services.python_ia.model_accuracy', '91.17')) }}%
+                            </span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs font-semibold text-emerald-600 flex items-center justify-end gap-1">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                            Performant
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="w-full bg-slate-100 rounded-full h-1.5 mb-1 overflow-hidden">
+                    <div class="bg-gradient-to-r from-violet-500 to-fuchsia-500 h-1.5 rounded-full transition-all duration-1000" style="width: {{ str_replace('%%', '', config('services.python_ia.model_accuracy', '91.17')) }}%"></div>
+                </div>
+                <p class="text-[10px] text-slate-400 text-right">Basé sur les données JDE</p>
+            </div>
         </div>
     </div>
 
@@ -218,7 +248,7 @@
                         <p class="text-slate-500 text-xs font-medium mb-0.5">Lots / Flask</p>
                         <p class="text-slate-900 font-bold text-lg leading-tight" id="stat-lots">
                             @if($activeJob && $activeJob->total_rows > 0)
-                                {{ ceil(($activeJob->processed_rows ?? 0) / 50) }}/{{ ceil($activeJob->total_rows / 50) }}
+                                {{ ceil(($activeJob->processed_rows ?? 0) / 500) }}/{{ ceil($activeJob->total_rows / 500) }}
                             @else —
                             @endif
                         </p>
@@ -276,6 +306,34 @@
                        class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900
                               focus:border-orange-500 focus:ring-2 focus:ring-orange-100 focus:outline-none transition-all">
             </div>
+
+            {{-- Filtre magasin (Admin uniquement) --}}
+            @if(isset($warehouses) && count($warehouses) > 0)
+                <div class="relative min-w-[180px]">
+                    <select name="warehouse" class="w-full pl-3 pr-8 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-100 focus:outline-none transition-all appearance-none cursor-pointer">
+                        <option value="">Tous les magasins</option>
+                        @foreach($warehouses as $wh)
+                            <option value="{{ $wh }}" {{ (isset($selectedWarehouse) && $selectedWarehouse === $wh) ? 'selected' : '' }}>{{ $wh }}</option>
+                        @endforeach
+                    </select>
+                    <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </div>
+            @endif
+
+            {{-- Filtre état (Admin uniquement) --}}
+            @if(auth()->check() && auth()->user()->isAdmin())
+                <div class="relative min-w-[160px]">
+                    <select name="filter" class="w-full pl-3 pr-8 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-100 focus:outline-none transition-all appearance-none cursor-pointer">
+                        <option value="">Tous les états</option>
+                        <option value="healthy" {{ request('filter') === 'healthy' ? 'selected' : '' }}>Sains</option>
+                        <option value="urgent" {{ request('filter') === 'urgent' ? 'selected' : '' }}>Ruptures</option>
+                        <option value="under_rop" {{ request('filter') === 'under_rop' ? 'selected' : '' }}>Sous ROP</option>
+                        <option value="dead" {{ request('filter') === 'dead' ? 'selected' : '' }}>Morts</option>
+                        <option value="inactive" {{ request('filter') === 'inactive' ? 'selected' : '' }}>Inactifs</option>
+                    </select>
+                    <svg class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </div>
+            @endif
 
             {{-- Filtre ruptures --}}
             <label class="flex items-center gap-2 cursor-pointer select-none">
@@ -753,10 +811,10 @@ function onJobDone(data) {
         document.getElementById('ai-pct').textContent    = '100%';
         document.getElementById('ai-bar-pct').textContent = '100%';
         document.getElementById('ai-eta').textContent    = '';
-        setAILabel('✅ Analyse terminée avec succès !');
+        setAILabel(' Analyse terminée avec succès !');
 
-        const msg = `✅ ${(data.rows_analyzed||0).toLocaleString('fr-FR')} stocks mis à jour sur ${(data.total_rows||0).toLocaleString('fr-FR')} articles.`
-                  + (data.alerts_generated > 0 ? ` ⚠️ ${data.alerts_generated} ruptures détectées.` : '');
+        const msg = ` ${(data.rows_analyzed||0).toLocaleString('fr-FR')} stocks mis à jour sur ${(data.total_rows||0).toLocaleString('fr-FR')} articles.`
+                  + (data.alerts_generated > 0 ? `  ${data.alerts_generated} ruptures détectées.` : '');
         showResult(true, msg);
 
         setTimeout(() => window.location.reload(), 3000);
@@ -764,7 +822,7 @@ function onJobDone(data) {
     } else {
         document.getElementById('ai-bar').style.background = 'linear-gradient(90deg, #ef4444, #dc2626)';
         document.getElementById('ai-bar').style.boxShadow = 'none';
-        setAILabel('❌ Le traitement a échoué.');
+        setAILabel(' Le traitement a échoué.');
         showResult(false, data.error_message || 'Erreur inconnue.');
         resetSubmitBtn();
     }

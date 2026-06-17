@@ -110,12 +110,12 @@ class ProcessCsvImportJob implements ShouldQueue
                 $stockBatch[] = $this->buildStockRecord($code, $row, $colMap, $headers, $now);
 
                 if (count($stockBatch) >= self::DB_BATCH_SIZE) {
-                    Stock::upsert($stockBatch, ['article_code'], $this->stockUpdateColumns());
+                    Stock::upsert($stockBatch, ['article_code', 'warehouse'], $this->stockUpdateColumns());
                     $stockBatch = [];
                 }
             }
             if (!empty($stockBatch)) {
-                Stock::upsert($stockBatch, ['article_code'], $this->stockUpdateColumns());
+                Stock::upsert($stockBatch, ['article_code', 'warehouse'], $this->stockUpdateColumns());
             }
 
             Log::info("Job #{$this->historyId}: Phase 1 terminée — {$total} stocks insérés/mis à jour.");
@@ -166,7 +166,9 @@ class ProcessCsvImportJob implements ShouldQueue
             }
 
             // ── Comptage alertes ──
-            $alertsCount = Stock::whereRaw('stock_on_hand <= calculated_reorder_point')->count();
+            $alertsCount = Stock::whereRaw('stock_on_hand <= calculated_reorder_point')
+                                ->where('calculated_reorder_point', '>', 0)
+                                ->count();
 
             $history->update([
                 'status'           => 'completed',
@@ -350,7 +352,8 @@ class ProcessCsvImportJob implements ShouldQueue
             }
         }
         
-        $stocks = Stock::whereIn('article_code', $codes)->get()->keyBy('article_code');
+        // Fetch all matching stocks from any warehouse
+        $stocks = Stock::whereIn('article_code', $codes)->get()->groupBy('article_code');
 
         $now = now()->toDateTimeString();
         $targetPeriod = now()->addMonth()->startOfMonth()->toDateString();
@@ -360,48 +363,50 @@ class ProcessCsvImportJob implements ShouldQueue
 
         foreach ($predictions as $row) {
             $code  = $row['Code Article'] ?? $row['article_code'] ?? '';
-            $stock = $stocks->get($code);
+            $stocksForCode = $stocks->get($code);
 
-            if (!$stock) {
+            if (!$stocksForCode) {
                 continue; // Le stock doit exister après la Phase 1
             }
 
-            $demand = (float) ($row['Demande IA'] ?? $row['ai_predicted_demand'] ?? 0);
-            $rop    = (float) ($row['ROP']          ?? $row['reorder_point']       ?? 0);
-            $eoq    = (float) ($row['EOQ']          ?? $row['suggested_order_qty'] ?? 0);
-            $classe = $row['Classe'] ?? $stock->category_class ?? 'C';
+            foreach ($stocksForCode as $stock) {
+                $demand = (float) ($row['Demande IA'] ?? $row['ai_predicted_demand'] ?? 0);
+                $rop    = (float) ($row['ROP']          ?? $row['reorder_point']       ?? 0);
+                $eoq    = (float) ($row['EOQ']          ?? $row['suggested_order_qty'] ?? 0);
+                $classe = $row['Classe'] ?? $stock->category_class ?? 'C';
 
-            $predDesignation = $row['Désignation'] ?? $row['designation'] ?? 'Article Inconnu';
-            $designation = $predDesignation === 'Article Inconnu' ? $stock->designation : $predDesignation;
+                $predDesignation = $row['Désignation'] ?? $row['designation'] ?? 'Article Inconnu';
+                $designation = $predDesignation === 'Article Inconnu' ? $stock->designation : $predDesignation;
 
-            // Prepare Stock data for upsert
-            $stockData = $stock->getAttributes();
-            $stockData['ai_predicted_demand'] = $demand;
-            $stockData['calculated_reorder_point'] = $rop ?: $stock->calculated_reorder_point;
-            $stockData['calculated_eoq'] = $eoq ?: $stock->calculated_eoq;
-            $stockData['designation'] = $designation;
-            $stockData['category_class'] = $classe;
-            $stockData['updated_at'] = $now;
-            
-            $stocksBatch[] = $stockData;
+                // Prepare Stock data for upsert
+                $stockData = $stock->getAttributes();
+                $stockData['ai_predicted_demand'] = isset($row['Demande IA']) ? (float)$row['Demande IA'] : (isset($row['ai_predicted_demand']) ? (float)$row['ai_predicted_demand'] : $demand);
+                $stockData['calculated_reorder_point'] = isset($row['ROP']) ? (float)$row['ROP'] : (isset($row['reorder_point']) ? (float)$row['reorder_point'] : $stock->calculated_reorder_point);
+                $stockData['calculated_eoq'] = isset($row['EOQ']) ? (float)$row['EOQ'] : (isset($row['suggested_order_qty']) ? (float)$row['suggested_order_qty'] : $stock->calculated_eoq);
+                $stockData['designation'] = $designation;
+                $stockData['category_class'] = $classe;
+                $stockData['updated_at'] = $now;
+                
+                $stocksBatch[] = $stockData;
 
-            // Prepare Article data for upsert
-            $articlesBatch[] = [
-                'item_code' => $code,
-                'designation' => $designation,
-                'category' => $classe,
-                'unit_price' => $stock->unit_cost ?? 0,
-                'lead_time_days' => $stock->lead_time_days ?? 30,
-                'current_stock' => (int) $stock->stock_on_hand,
-                'safety_stock' => 0,
-                'is_critical' => false,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
+                // Prepare Article data for upsert
+                $articlesBatch[] = [
+                    'item_code' => $code,
+                    'designation' => $designation,
+                    'category' => $classe,
+                    'unit_price' => $stock->unit_cost ?? 0,
+                    'lead_time_days' => $stock->lead_time_days ?? 30,
+                    'current_stock' => (int) $stock->stock_on_hand,
+                    'safety_stock' => 0,
+                    'is_critical' => false,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
         }
 
         if (!empty($stocksBatch)) {
-            Stock::upsert($stocksBatch, ['article_code'], ['ai_predicted_demand', 'calculated_reorder_point', 'calculated_eoq', 'designation', 'category_class', 'updated_at']);
+            Stock::upsert($stocksBatch, ['article_code', 'warehouse'], ['ai_predicted_demand', 'calculated_reorder_point', 'calculated_eoq', 'designation', 'category_class', 'updated_at']);
         }
 
         if (!empty($articlesBatch)) {

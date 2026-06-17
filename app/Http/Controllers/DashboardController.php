@@ -40,28 +40,56 @@ class DashboardController extends Controller
         
         $urgentRuptures = \App\Models\Stock::where('stock_on_hand', '<=', 0)
                                            ->where(function ($query) {
+                                               // Si l'IA a prédit une demande > 0
                                                $query->where('ai_predicted_demand', '>', 0)
+                                                     // Ou si le point de commande est > 0
                                                      ->orWhere('calculated_reorder_point', '>', 0)
-                                                     ->orWhere('avg_monthly_consumption', '>', 0);
+                                                     // Ou si l'IA n'est pas encore passée, on se fie à l'historique
+                                                     ->orWhere(function($q) {
+                                                         $q->whereNull('ai_predicted_demand')
+                                                           ->where('avg_monthly_consumption', '>', 0);
+                                                     });
                                            })
                                            ->count();
 
         // Inactifs: stock <= 0 et aucune demande/ROP
-        $inactiveCount = \App\Models\Stock::where('stock_on_hand', '<=', 0)->count() - $urgentRuptures;
+        $inactiveCount = \App\Models\Stock::where('stock_on_hand', '<=', 0)
+                                          ->where(function($query) {
+                                              $query->where(function($q) {
+                                                  $q->whereNotNull('ai_predicted_demand')
+                                                    ->where('ai_predicted_demand', '<=', 0)
+                                                    ->where('calculated_reorder_point', '<=', 0);
+                                              })->orWhere(function($q) {
+                                                  $q->whereNull('ai_predicted_demand')
+                                                    ->where(function($sub) {
+                                                        $sub->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                                    })
+                                                    ->where(function($sub) {
+                                                        $sub->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                                    });
+                                              });
+                                          })->count();
 
         $underRop = \App\Models\Stock::where('stock_on_hand', '>', 0)
                                      ->whereColumn('stock_on_hand', '<=', 'calculated_reorder_point')
                                      ->count();
 
         $deadStockCount = \App\Models\Stock::where('stock_on_hand', '>', 0)
-                                           ->whereColumn('stock_on_hand', '>', 'calculated_reorder_point')
                                            ->where(function($query) {
-                                               $query->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
-                                           })
-                                           ->where(function($query) {
-                                               $query->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
-                                           })
-                                           ->count();
+                                               $query->where(function($q) {
+                                                   $q->whereNotNull('ai_predicted_demand')
+                                                     ->where('ai_predicted_demand', '<=', 0)
+                                                     ->where('calculated_reorder_point', '<=', 0);
+                                               })->orWhere(function($q) {
+                                                   $q->whereNull('ai_predicted_demand')
+                                                     ->where(function($sub) {
+                                                         $sub->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                                     })
+                                                     ->where(function($sub) {
+                                                         $sub->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                                     });
+                                               });
+                                           })->count();
                                            
         // Sains: stock > 0, au-dessus du ROP, et avec une certaine demande/consommation
         $activeHealthy = max(0, \App\Models\Stock::where('stock_on_hand', '>', 0)->count() - $underRop - $deadStockCount);
@@ -73,7 +101,10 @@ class DashboardController extends Controller
                                            ->where(function ($query) {
                                                $query->where('ai_predicted_demand', '>', 0)
                                                      ->orWhere('calculated_reorder_point', '>', 0)
-                                                     ->orWhere('avg_monthly_consumption', '>', 0);
+                                                     ->orWhere(function($q) {
+                                                         $q->whereNull('ai_predicted_demand')
+                                                           ->where('avg_monthly_consumption', '>', 0);
+                                                     });
                                            })
                                            ->orderByDesc('calculated_reorder_point')
                                            ->limit(5)
@@ -86,26 +117,40 @@ class DashboardController extends Controller
                                         ->get();
 
         $topInactive = \App\Models\Stock::where('stock_on_hand', '<=', 0)
-                                        ->where(function ($query) {
-                                            $query->whereNull('ai_predicted_demand')->orWhere('ai_predicted_demand', '<=', 0);
-                                        })
-                                        ->where(function ($query) {
-                                            $query->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
-                                        })
-                                        ->where(function ($query) {
-                                            $query->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                        ->where(function($query) {
+                                            $query->where(function($q) {
+                                                $q->whereNotNull('ai_predicted_demand')
+                                                  ->where('ai_predicted_demand', '<=', 0)
+                                                  ->where('calculated_reorder_point', '<=', 0);
+                                            })->orWhere(function($q) {
+                                                $q->whereNull('ai_predicted_demand')
+                                                  ->where(function($sub) {
+                                                      $sub->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                                  })
+                                                  ->where(function($sub) {
+                                                      $sub->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                                  });
+                                            });
                                         })
                                         ->orderBy('article_code', 'asc')
                                         ->limit(5)
                                         ->get();
 
         $topDead = \App\Models\Stock::where('stock_on_hand', '>', 0)
-                                    ->whereColumn('stock_on_hand', '>', 'calculated_reorder_point')
                                     ->where(function($query) {
-                                        $query->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
-                                    })
-                                    ->where(function($query) {
-                                        $query->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                        $query->where(function($q) {
+                                            $q->whereNotNull('ai_predicted_demand')
+                                              ->where('ai_predicted_demand', '<=', 0)
+                                              ->where('calculated_reorder_point', '<=', 0);
+                                        })->orWhere(function($q) {
+                                            $q->whereNull('ai_predicted_demand')
+                                              ->where(function($sub) {
+                                                  $sub->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                              })
+                                              ->where(function($sub) {
+                                                  $sub->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                              });
+                                        });
                                     })
                                     ->orderByDesc('stock_on_hand')
                                     ->limit(5)
@@ -161,7 +206,88 @@ class DashboardController extends Controller
             'rop' => array_fill(0, 12, 100), // Ligne pointillée à 100
             'safety_stock' => array_fill(0, 12, 50), // Zone grisée à 50
         ];
+
+        // ══════════════════════════════════════════════════════════
+        // DONNÉES PAR MAGASIN POUR L'ADMIN
+        // ══════════════════════════════════════════════════════════
+        $warehousesStats = [];
+        if (auth()->check() && auth()->user()->role === 'admin') {
+            $warehouses = \App\Models\Stock::select('warehouse')->whereNotNull('warehouse')->distinct()->pluck('warehouse');
+
+            foreach ($warehouses as $warehouse) {
+                $wUrgent = \App\Models\Stock::where('warehouse', $warehouse)
+                                            ->where('stock_on_hand', '<=', 0)
+                                            ->where(function ($query) {
+                                                $query->where('ai_predicted_demand', '>', 0)
+                                                      ->orWhere('calculated_reorder_point', '>', 0)
+                                                      ->orWhere(function($q) {
+                                                          $q->whereNull('ai_predicted_demand')
+                                                            ->where('avg_monthly_consumption', '>', 0);
+                                                      });
+                                            })->count();
+                                            
+                $wUnderRop = \App\Models\Stock::where('warehouse', $warehouse)
+                                              ->where('stock_on_hand', '>', 0)
+                                              ->whereColumn('stock_on_hand', '<=', 'calculated_reorder_point')
+                                              ->count();
+                                              
+                $wDead = \App\Models\Stock::where('warehouse', $warehouse)
+                                          ->where('stock_on_hand', '>', 0)
+                                          ->where(function($query) {
+                                              $query->where(function($q) {
+                                                  $q->whereNotNull('ai_predicted_demand')
+                                                    ->where('ai_predicted_demand', '<=', 0)
+                                                    ->where('calculated_reorder_point', '<=', 0);
+                                              })->orWhere(function($q) {
+                                                  $q->whereNull('ai_predicted_demand')
+                                                    ->where(function($sub) {
+                                                        $sub->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                                    })
+                                                    ->where(function($sub) {
+                                                        $sub->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                                    });
+                                              });
+                                          })->count();
+                                          
+                $wInactiveTotal = \App\Models\Stock::where('warehouse', $warehouse)
+                                                   ->where('stock_on_hand', '<=', 0)
+                                                   ->where(function($query) {
+                                                       $query->where(function($q) {
+                                                           $q->whereNotNull('ai_predicted_demand')
+                                                             ->where('ai_predicted_demand', '<=', 0)
+                                                             ->where('calculated_reorder_point', '<=', 0);
+                                                       })->orWhere(function($q) {
+                                                           $q->whereNull('ai_predicted_demand')
+                                                             ->where(function($sub) {
+                                                                 $sub->whereNull('calculated_reorder_point')->orWhere('calculated_reorder_point', '<=', 0);
+                                                             })
+                                                             ->where(function($sub) {
+                                                                 $sub->whereNull('avg_monthly_consumption')->orWhere('avg_monthly_consumption', '<=', 0);
+                                                             });
+                                                       });
+                                                   })->count();
+                $wInactive = $wInactiveTotal;
+
+                $wTotalStockGtZero = \App\Models\Stock::where('warehouse', $warehouse)
+                                                      ->where('stock_on_hand', '>', 0)->count();
+                $wHealthy = max(0, $wTotalStockGtZero - $wUnderRop - $wDead);
+
+                $totalArticlesW = $wHealthy + $wUnderRop + $wUrgent + $wInactive + $wDead;
+                if ($totalArticlesW > 0) {
+                    $warehousesStats[$warehouse] = [
+                        'healthy' => $wHealthy,
+                        'under_rop' => $wUnderRop,
+                        'urgent' => $wUrgent,
+                        'inactive' => $wInactive,
+                        'dead' => $wDead,
+                        'total' => $totalArticlesW
+                    ];
+                }
+            }
+        }
+
         return view('dashboard', [
+            'warehousesStats' => $warehousesStats ?? null,
             'pythonServiceStatus' => $pythonServiceStatus,
             'totalArticles' => $totalArticles,
             'activeArticles' => $activeArticles,

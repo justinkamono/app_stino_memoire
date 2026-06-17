@@ -64,7 +64,9 @@ class Stock extends Model
         $avg = (float) $this->avg_monthly_consumption;
 
         if ($soh <= 0) {
-            if ($ai > 0 || $rop > 0 || $avg > 0) {
+            // Si l'IA a prédit une demande ou si le ROP est > 0, c'est une rupture
+            // Si l'IA n'est pas encore passée (null), on se fie à l'historique
+            if ($ai > 0 || $rop > 0 || ($this->ai_predicted_demand === null && $avg > 0)) {
                 return ['label' => 'Ruptures', 'color' => 'bg-red-100 text-red-700 border-red-200'];
             }
             return ['label' => 'Inactifs', 'color' => 'bg-slate-100 text-slate-700 border-slate-200'];

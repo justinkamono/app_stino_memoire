@@ -24,8 +24,13 @@ class UserController extends Controller
      */
     public function create()
     {
-        // Get unique warehouses from stocks table
-        $warehouses = Stock::whereNotNull('warehouse')->distinct()->pluck('warehouse');
+        // Get unique warehouses from stocks table and the new Warehouse table
+        $stockWarehouses = Stock::whereNotNull('warehouse')->distinct()->pluck('warehouse')->toArray();
+        $adminWarehouses = \App\Models\Warehouse::pluck('name')->toArray();
+        
+        $warehouses = array_unique(array_merge($stockWarehouses, $adminWarehouses));
+        sort($warehouses);
+
         return view('users.create', compact('warehouses'));
     }
 
@@ -58,7 +63,12 @@ class UserController extends Controller
      */
     public function edit(User $user)
     {
-        $warehouses = Stock::whereNotNull('warehouse')->distinct()->pluck('warehouse');
+        $stockWarehouses = Stock::whereNotNull('warehouse')->distinct()->pluck('warehouse')->toArray();
+        $adminWarehouses = \App\Models\Warehouse::pluck('name')->toArray();
+        
+        $warehouses = array_unique(array_merge($stockWarehouses, $adminWarehouses));
+        sort($warehouses);
+
         return view('users.edit', compact('user', 'warehouses'));
     }
 

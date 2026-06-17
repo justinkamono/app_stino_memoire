@@ -60,9 +60,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/inventory/{article}', [InventoryController::class, 'show'])->name('inventory.show');
 
     Route::get('/stocks', [StockController::class, 'index'])->name('stocks.index');
+    Route::get('/stocks/clear', fn() => redirect()->route('stocks.index')); // Fallback en cas de requête GET accidentelle
     Route::post('/stocks/clear', [StockController::class, 'clear'])->name('stocks.clear');
-    Route::get('/stocks/{stock}', [StockController::class, 'show'])->name('stocks.show');
-    Route::post('/stocks/{stock}/predict', [StockController::class, 'predict'])->name('stocks.predict');
+    Route::get('/stocks/{stock}', [StockController::class, 'show'])->name('stocks.show')->where('stock', '[0-9]+');
+    Route::post('/stocks/{stock}/predict', [StockController::class, 'predict'])->name('stocks.predict')->where('stock', '[0-9]+');
 
     // Mouvements de stock
     Route::resource('movements', MovementController::class);
@@ -108,6 +109,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('admin')->group(function () {
         Route::resource('users', App\Http\Controllers\UserController::class)->except(['show']);
         Route::post('users/{user}/revoke', [App\Http\Controllers\UserController::class, 'revoke'])->name('users.revoke');
+        Route::resource('warehouses', App\Http\Controllers\WarehouseController::class)->except(['show']);
     });
 
     /**

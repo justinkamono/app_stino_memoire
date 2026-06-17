@@ -94,6 +94,13 @@
                         </svg>
                         <span>Gestion Utilisateurs</span>
                     </a>
+
+                    <a href="{{ route('warehouses.index') }}" class="group flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-300 {{ request()->routeIs('warehouses.*') ? 'bg-gradient-to-r from-orange-50 to-transparent text-orange-600 border-l-4 border-orange-600' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <svg class="w-5 h-5 transition-transform {{ request()->routeIs('warehouses.*') ? 'scale-110' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        <span>Gestion Magasins</span>
+                    </a>
                     @endif
 
                     <a href="{{ route('profile.edit') }}" class="group flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all duration-300">
@@ -156,13 +163,77 @@
                                 @endif
                             </div>
 
-                            <!-- Notifications -->
-                            <button class="relative p-2.5 rounded-lg hover:bg-slate-100 transition-all duration-300 group">
-                                <svg class="w-6 h-6 text-slate-600 group-hover:text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                                </svg>
-                                <span class="absolute top-1 right-1 h-2.5 w-2.5 bg-orange-500 rounded-full animate-pulse"></span>
-                            </button>
+                            @php
+                                $navAlerts = \App\Models\Stock::where('stock_on_hand', '<=', 0)
+                                    ->when(auth()->check() && auth()->user()->role === 'manager', function($q) {
+                                        $q->where('warehouse', auth()->user()->warehouse);
+                                    })
+                                    ->take(4)
+                                    ->get();
+                                $unreadCount = $navAlerts->count();
+                            @endphp
+
+                            <!-- Notifications Dropdown -->
+                            <div class="relative" x-data="{ open: false }">
+                                <button @click="open = !open" @click.away="open = false" class="relative p-2.5 rounded-lg hover:bg-slate-100 transition-all duration-300 group">
+                                    <svg class="w-6 h-6 text-slate-600 group-hover:text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                                    </svg>
+                                    @if($unreadCount > 0)
+                                    <span class="absolute top-1 right-1 h-2.5 w-2.5 bg-orange-500 rounded-full animate-pulse"></span>
+                                    @endif
+                                </button>
+
+                                <!-- Dropdown Panel -->
+                                <div x-show="open" 
+                                     x-transition:enter="transition ease-out duration-200"
+                                     x-transition:enter-start="opacity-0 scale-95"
+                                     x-transition:enter-end="opacity-100 scale-100"
+                                     x-transition:leave="transition ease-in duration-75"
+                                     x-transition:leave-start="opacity-100 scale-100"
+                                     x-transition:leave-end="opacity-0 scale-95"
+                                     class="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden z-50"
+                                     style="display: none;">
+                                    
+                                    <!-- Header -->
+                                    <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                                        <h3 class="text-sm font-bold text-slate-800">Notifications</h3>
+                                        @if($unreadCount > 0)
+                                        <span class="bg-orange-100 text-orange-600 text-xs font-bold px-2 py-1 rounded-full">{{ $unreadCount }} urgences</span>
+                                        @endif
+                                    </div>
+
+                                    <!-- Body -->
+                                    <div class="max-h-[320px] overflow-y-auto">
+                                        @if($unreadCount > 0)
+                                            @foreach($navAlerts as $alert)
+                                            <a href="{{ route('stocks.show', $alert->id) }}" class="flex items-start gap-3 p-4 border-b border-slate-50 hover:bg-slate-50 transition-colors">
+                                                <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                                    <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                                                </div>
+                                                <div>
+                                                    <p class="text-sm font-semibold text-slate-800 line-clamp-1">{{ $alert->description ?? $alert->item_number }}</p>
+                                                    <p class="text-xs text-slate-500 mt-0.5">Rupture de stock ({{ $alert->warehouse }}). ROP: {{ $alert->calculated_reorder_point ?? 'N/A' }}</p>
+                                                    <p class="text-[10px] text-slate-400 mt-1">{{ $alert->updated_at ? $alert->updated_at->diffForHumans() : 'Récemment' }}</p>
+                                                </div>
+                                            </a>
+                                            @endforeach
+                                        @else
+                                            <div class="p-6 text-center">
+                                                <div class="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3">
+                                                    <svg class="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>
+                                                </div>
+                                                <p class="text-sm text-slate-500">Aucune alerte de rupture</p>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <!-- Footer -->
+                                    <div class="p-3 border-t border-slate-100 bg-white text-center">
+                                        <a href="{{ route('stocks.index') }}?filter=urgent" class="text-xs font-semibold text-orange-600 hover:text-orange-700 transition-colors">Voir toutes les alertes</a>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

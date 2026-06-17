@@ -239,18 +239,20 @@ class PythonIAService
 
     public function syncStockRow(string $articleCode, array $result): void
     {
-        $stock = Stock::where('article_code', $articleCode)->first();
+        $stocks = Stock::where('article_code', $articleCode)->get();
 
-        if (! $stock) {
+        if ($stocks->isEmpty()) {
             return;
         }
 
-        $stock->update([
-            'ai_predicted_demand' => $result['ai_predicted_demand'] ?? 0,
-            'stock_on_hand' => $result['current_stock'] ?? $stock->stock_on_hand,
-            'calculated_reorder_point' => $result['reorder_point'] ?? $stock->calculated_reorder_point,
-            'calculated_eoq' => $result['suggested_order_qty'] ?? $stock->calculated_eoq,
-        ]);
+        foreach ($stocks as $stock) {
+            $stock->update([
+                'ai_predicted_demand' => $result['ai_predicted_demand'] ?? 0,
+                'stock_on_hand' => $result['current_stock'] ?? $stock->stock_on_hand,
+                'calculated_reorder_point' => $result['reorder_point'] ?? $stock->calculated_reorder_point,
+                'calculated_eoq' => $result['suggested_order_qty'] ?? $stock->calculated_eoq,
+            ]);
+        }
     }
 
     private function parseAccuracyPercent(string $value): float

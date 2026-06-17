@@ -76,6 +76,21 @@ class StockController extends Controller
             }
         }
 
+        // --- NOUVEAUTÉ : Filtre dynamique par magasin (Admin uniquement) ---
+        $warehouses = [];
+        $selectedWarehouse = null;
+        if (auth()->check() && auth()->user()->role === 'admin') {
+            $stockWarehouses = Stock::whereNotNull('warehouse')->distinct()->pluck('warehouse')->toArray();
+            $adminWarehouses = \App\Models\Warehouse::pluck('name')->toArray();
+            $warehouses = array_unique(array_merge($stockWarehouses, $adminWarehouses));
+            sort($warehouses);
+
+            if ($request->filled('warehouse')) {
+                $selectedWarehouse = $request->input('warehouse');
+                $query->where('warehouse', $selectedWarehouse);
+            }
+        }
+
         // --- NOUVEAUTÉ : Interception de la requête d'export ---
         if ($request->has('export') && $request->export === 'csv') {
             return $this->exportCsv($query);
@@ -87,7 +102,10 @@ class StockController extends Controller
             ->where(function ($query) {
                 $query->where('ai_predicted_demand', '>', 0)
                       ->orWhere('calculated_reorder_point', '>', 0)
-                      ->orWhere('avg_monthly_consumption', '>', 0);
+                      ->orWhere(function($q) {
+                          $q->whereNull('ai_predicted_demand')
+                            ->where('avg_monthly_consumption', '>', 0);
+                      });
             })->count();
 
         // Job d'import actif (pour la barre de progression)
@@ -97,7 +115,7 @@ class StockController extends Controller
 
         $totalStockValue = Stock::sum('inventory_value');
 
-        return view('stocks.index', compact('stocks', 'search', 'alertCount', 'activeJob', 'totalStockValue'));
+        return view('stocks.index', compact('stocks', 'search', 'alertCount', 'activeJob', 'totalStockValue', 'warehouses', 'selectedWarehouse'));
     }
 
     // --- NOUVEAUTÉ : Logique de génération du CSV ---
